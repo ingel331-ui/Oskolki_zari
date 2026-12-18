@@ -1,7 +1,7 @@
 'use strict';
 const SAVE='embers.dawn.v4',cv=document.getElementById('game'),ctx=cv.getContext('2d');
 let P,mobs=[],fx=[],bullets=[],drops=[],floaters=[],time=0,tick=0,mode='title',keys={},mouse={x:-5,y:-5,down:false,right:false},zoom=1;
-let camera={x:0,y:0},target=null,route=null,mark=null,hover=null,shake=0,blood=0,notice='',nt=0,zone='',zt=0,saveWarn=false,saveDelay=0,realSave=0,importErr='',music=true;
+let camera={x:0,y:0},target=null,route=null,mark=null,hover=null,shake=0,blood=0,notice='',nt=0,zone='',zt=0,saveWarn=false,saveDelay=0,realSave=0,importErr='';
 const foes={
  hound:['Пепельная гончая',58,12,103,29,18],knight:['Изгнанник',94,18,66,39,24],
  wisp:['Блуждающий глаз',53,11,61,161,18],mage:['Заклинатель',75,13,55,177,24],
@@ -10,25 +10,6 @@ const foes={
  archer:['Егерь',70,13,67,206,24],bomber:['Подрывник',77,22,54,174,26],
  warden:['Хранитель рощи',505,22,64,56,125],queen:['Владычица сумерек',538,18,59,149,140],
  colossus:['Ледяной исполин',595,24,55,60,145],lord:['Король без солнца',1350,29,76,63,300]};
-let ac,nextNote=0,beat=0;
-function unlock(){
- try{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch{}
-}
-function tone(a,b,t,vol=.05,type='sine',delay=0){
- if(!ac||!music)return;
- let o=ac.createOscillator(),u=ac.createGain(),now=ac.currentTime+delay;
- o.type=type;o.frequency.setValueAtTime(a,now);o.frequency.exponentialRampToValueAtTime(b,now+t);
- u.gain.setValueAtTime(.0001,now);u.gain.exponentialRampToValueAtTime(vol,now+.013);u.gain.exponentialRampToValueAtTime(.0001,now+t);
- o.connect(u);u.connect(ac.destination);o.start(now);o.stop(now+t+.04)
-}
-function melody(){
- if(!ac||!music||ac.currentTime<nextNote)return;
- let seq=[0,7,12,15,19,15,12,7,-5,2,7,10,14,10,7,2,-3,4,9,12,16,12,9,4,-7,0,5,9,12,9,5,0],f=110*2**(seq[beat%32]/12);
- tone(f,f*.997,1.9,.022,'triangle');tone(f*2,f*2,1.3,.013);
- if(beat%8===0)tone(f/2,f/2,4,.043);
- if(beat%4===2)tone(4*f,4*f,2.4,.012,'sine',.03);
- beat++;nextNote=ac.currentTime+.44
-}
 function ring(){[392,494,587,784].forEach((n,i)=>tone(n,n,1,.06,'sine',i*.09))}
 function notifyHero(s){notice=s;nt=3.25}
 function fresh(job=0){

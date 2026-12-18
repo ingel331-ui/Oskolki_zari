@@ -87,14 +87,14 @@ function title(){
  button(x-155,y+183,310,47,'Загрузить из файла',importSave);
  if(saved)center(professions[saved.job].name+'   ◆   Ур. '+saved.level+'   ◆   '+area(saved),x,y+266,17,sand,true,false,480)
  }
- text(importErr||'Осколки зари    ◆    Версия 4.0.1',44,H-33,16,importErr?'#ff8c74':'#e4c28b','left',true);
- soundButton(W-76,H-68)
+ text(importErr||'Осколки зари    ◆    Версия 4.1',44,H-33,16,importErr?'#ff8c74':'#e4c28b','left',true);
+ button(W-256,H-67,164,40,'Музыка  [L]',soundMenu);soundButton(W-76,H-68)
 }
 function soundButton(x,y){
- let over=hot(x,y,46,42,toggleMusic,music?'Выключить звук [V]':'Включить звук [V]');
- plate(x,y,46,42,'#08141dda',over?cream:lineCol);let c=music?sand:faint;
+ let over=hot(x,y,46,42,toggleMusic,soundPrefs.on?'Выключить звук [V]':'Включить звук [V]');
+ plate(x,y,46,42,'#08141dda',over?cream:lineCol);let c=soundPrefs.on?sand:faint;
  rect(x+11,y+18,6,8,c);for(let j=0;j<6;j++)rect(x+16+j,y+18-j,1,8+j*2,c);
- if(music)for(let r of [7,11]){ctx.strokeStyle=c;ctx.lineWidth=2;ctx.beginPath();ctx.arc(x+22,y+22,r,-.82,.82);ctx.stroke()}
+ if(soundPrefs.on)for(let r of [7,11]){ctx.strokeStyle=c;ctx.lineWidth=2;ctx.beginPath();ctx.arc(x+22,y+22,r,-.82,.82);ctx.stroke()}
  else{line(x+26,y+18,x+35,y+27,c,2);line(x+26,y+27,x+35,y+18,c,2)}
 }
 function bar(x,y,w,h,p,c,top){
@@ -320,11 +320,11 @@ function shop(){
  center('Монеты можно найти в сундуках и получить в бою.',W/2,y+408,16,faint)
 }
 function openTab(t){if(mode===t)return closePanel();if(!P||mode==='dead')return;transition(t);save()}
-function closePanel(){if(mode==='classes'||mode==='skills')return leavePicker();if(mode==='dead')return revive();if(mode==='help')return transition(prevMode);if(P)transition('play');else transition('title')}
+function closePanel(){if(mode==='sound')return soundMenu();if(mode==='classes'||mode==='skills')return leavePicker();if(mode==='dead')return revive();if(mode==='help')return transition(prevMode);if(P)transition('play');else transition('title')}
 function help(){prevMode=mode;transition('help')}
 function controls(){
  let [x,y]=panel(710,614,'Управление');
- let rows=[['WASD  /  Стрелки','Движение'],['ЛКМ','Идти, атаковать цель или подойти к предмету'],['Shift + ЛКМ  /  J','Удар в сторону курсора без перемещения'],['ПКМ  /  K','Первое выбранное умение'],['R  /  Пробел','Второе умение  /  Рывок с уклонением'],['Q  /  E','Выпить зелье  /  Взаимодействовать'],['M  /  I  /  B','Карта  /  Герой  /  Выбор умений'],['Колесо мыши','Приблизить или отдалить камеру'],['H  /  V  /  Esc','Бестиарий  /  Звук  /  Меню и сохранение']];
+ let rows=[['WASD  /  Стрелки','Движение'],['ЛКМ','Идти, атаковать цель или подойти к предмету'],['Shift + ЛКМ  /  J','Удар в сторону курсора без перемещения'],['ПКМ  /  K','Первое выбранное умение'],['R  /  Пробел','Второе умение  /  Рывок с уклонением'],['Q  /  E','Выпить зелье  /  Взаимодействовать'],['M  /  I  /  B','Карта  /  Герой  /  Выбор умений'],['Колесо мыши','Приблизить или отдалить камеру'],['H / L / V / Esc','Бестиарий / Музыка / Звук / Меню']];
  rows.forEach(([k,s],i)=>{let j=y+118+i*43;if(!(i%2))rect(x+31,j-19,648,40,'#e5ceae09');text(k,x+46,j,17,sand,'left',false,true);text(s,x+229,j,17,cream,'left',false,false,true,436)});
  center('G  ·  Камни поддержки и огранка       T  ·  Таланты героя',W/2,y+507,18,mint,true,true);
  button(W/2-127,y+544,254,44,'Вернуться',closePanel,true)
@@ -350,10 +350,10 @@ function dialogue(){
 }
 function pause(){
  let [x,y]=panel(500,546,'Пауза'),c=W/2;
- [['Продолжить',closePanel],['Управление',help],['Сохранить в файл',exportSave],['Загрузить из файла',importSave],[music?'Выключить звук':'Включить звук',toggleMusic],['Главное меню',backTitle]].forEach(([s,fn],i)=>button(c-164,y+104+i*62,328,48,s,fn,i===0));
+ [['Продолжить',closePanel],['Управление',help],['Сохранить в файл',exportSave],['Загрузить из файла',importSave],['Музыка и звук  [L]',soundMenu],['Главное меню',backTitle]].forEach(([s,fn],i)=>button(c-164,y+104+i*62,328,48,s,fn,i===0));
  center(importErr||(saveWarn?'Автосохранение недоступно':'Прогресс сохранён на этом устройстве'),c,y+501,16,importErr||saveWarn?'#ff8971':mint,false,false,440)
 }
-function toggleMusic(){music=!music;if(music){unlock();tone(400,660,.25)}}
+
 function exportSave(){
  let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([snapshot()],{type:'application/json'}));a.download='Zarya-level-'+P.level+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
 }
@@ -368,7 +368,7 @@ function draw(){
  hover=mode==='play'?pointClick():null;
  renderWorld(!P);
  switch(mode){
- case 'talents':talentPage();break;case 'gems':gemPage();break;case 'title':title();break;case 'classes':classCards();break;case 'guide':fieldGuide();break;case 'skills':skillCards();break;case 'help':controls();break;case 'play':hud();break;case 'map':mapPanel();break;case 'hero':heroPanel();break;case 'shop':shop();break;case 'pause':pause();break;default:dialogue()
+ case 'sound':soundPanel();break;case 'talents':talentPage();break;case 'gems':gemPage();break;case 'title':title();break;case 'classes':classCards();break;case 'guide':fieldGuide();break;case 'skills':skillCards();break;case 'help':controls();break;case 'play':hud();break;case 'map':mapPanel();break;case 'hero':heroPanel();break;case 'shop':shop();break;case 'pause':pause();break;default:dialogue()
  }
  if(tooltip){let w=min(W-20,tooltip.length*8.8+30),x=clamp(mouse.x-w/2,10,W-w-10),y=mouse.y<80?mouse.y+40:mouse.y-49;
  plate(x,y,w,34,'#0d1922f5');center(tooltip,x+w/2,y+17,15,cream,false,false,w-12)}
@@ -395,7 +395,7 @@ function loop(ts){
  if(mode==='play'){
  let count=max(1,Math.ceil(dt*90));for(let i=0;i<count&&mode==='play';i++)update(dt/count);
  }else if(mode==='title')tick+=dt;
- melody();draw();requestAnimationFrame(loop)
+ draw();requestAnimationFrame(loop)
 }
 function pointer(e){let b=cv.getBoundingClientRect();mouse.x=(e.clientX-b.left)/b.width*W;mouse.y=(e.clientY-b.top)/b.height*H}
 cv.addEventListener('mousemove',e=>pointer(e));
@@ -414,6 +414,7 @@ window.addEventListener('keydown',e=>{
  if(['Space','ArrowUp','ArrowDown','ArrowRight','ArrowLeft','Tab'].includes(k))e.preventDefault();
  if(e.repeat)return;unlock();
  if(k==='KeyV')return toggleMusic();
+ if(k==='KeyL'&&['title','pause','play','sound'].includes(mode))return soundMenu();
  if(k==='Escape'){if(mode==='title'){askNew=false;return}if(mode==='play')openTab('pause');else closePanel();return}
  if(mode==='title'){if(k==='Enter'&&!askNew)newOrResume();return}
  if(mode==='classes'){if(/^Digit[123]$/.test(k))chooseJob(+k[5]-1);if(k==='Enter')chooseJob(pickJob);return}
