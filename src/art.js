@@ -130,7 +130,10 @@ function prop(k,b=0,i=0){
  })
 }
 // Character frames. Each stance has a different weapon pose and cloth silhouette.
-function actor(t,frame=0,act=0,back=false){return figure(t,frame,act,back)}
+function actor(t,frame=0,act=0){
+ if(t==='hero'||t==='necro'||t==='ranger')return heroSprite(t,4,frame===4?1:0,act);
+ return figure(t,frame,act,false)
+}
 function icon(id){
  return sprite('icon.'+id,36,42,()=>{
  g.translate(0,-14);

@@ -87,7 +87,7 @@ function title(){
  button(x-155,y+183,310,47,'Загрузить из файла',importSave);
  if(saved)center(professions[saved.job].name+'   ◆   Ур. '+saved.level+'   ◆   '+area(saved),x,y+266,17,sand,true,false,480)
  }
- text(importErr||'Осколки зари    ◆    Версия 4.0',44,H-33,16,importErr?'#ff8c74':'#e4c28b','left',true);
+ text(importErr||'Осколки зари    ◆    Версия 4.0.1',44,H-33,16,importErr?'#ff8c74':'#e4c28b','left',true);
  soundButton(W-76,H-68)
 }
 function soundButton(x,y){

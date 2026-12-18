@@ -84,7 +84,7 @@ function castSkill(slot){
  const rune=craftRune(slot),b0=bullets.length,f0=fields.length;
  if(rune.s[3])recoverLife(rune.s[3]);
  if(rune.s[5])P.barrier=min(round(hpMax()*.4),P.barrier+rune.s[5]);
- P.mp-=cost;timers[id]=cd;syncPower();P.a=a;P.face=cos(a)<0?-1:1;P.swing=.21;
+ P.mp-=cost;timers[id]=cd;syncPower();aimHero(a);P.swing=.21;
  const dmg=magic()*rune.scale,body=power()*rune.scale,c=kit().color;
  switch(id){
  case 'fire':
@@ -129,7 +129,7 @@ function updatePowers(dt){
  for(let k in timers)timers[k]=max(0,timers[k]-dt);
  syncPower();P.shield=max(0,P.shield-dt);P.web=max(0,P.web-dt);
  if(P.spin>0&&(P.spinTime-=dt)<=0){
-  P.spin--;P.spinTime=.245;P.swing=.2;P.face=-P.face;
+  P.spin--;P.spinTime=.245;P.swing=.2;P.attackDir=(P.attackDir+2)%8;P.heading=P.attackDir;
   for(let j=0;j<4;j++)effect('slash',P.x,P.y,'#ffc769',.24,PI*j/2,99);
   tone(490,120,.18,.055,'triangle');
   for(let e of nearEnemies(P,100))gemHit(e,(power()*.7+magic()*.22)*P.spinRune.scale,0,P.spinRune)

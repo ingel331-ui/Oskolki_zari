@@ -77,7 +77,7 @@ function transition(m){
  if(m==='play')importErr=''
 }
 function start(obj){
- P=Object.assign(recover(obj),{swing:0,step:0,dx:0,dy:0,face:1,a:0,walk:0,combo:0,last:0,cd:0,fire:0,ice:0,dash:0,inv:0,hurt:0});
+ P=Object.assign(recover(obj),{swing:0,step:0,dx:0,dy:0,face:1,heading:4,attackDir:4,a:0,walk:0,combo:0,last:0,cd:0,fire:0,ice:0,dash:0,inv:0,hurt:0});
  P.hp=clamp(P.hp,1,hpMax());P.mp=clamp(P.mp,0,mpMax());camera={x:P.x,y:P.y};mark=null;time=0;shake=blood=nt=0;zone=area(P);zt=2.4;
  respawn();transition('play');save()
 }
@@ -172,7 +172,7 @@ function aim(){
 }
 function strike(a){
  if(P.cd>0||P.step>0)return;
- P.a=a;P.face=cos(a)<0?-1:1;
+ aimHero(a);
  if(P.job!==0){longStrike(a);return}
  P.combo=(time-P.last<.79?P.combo%3+1:1);P.last=time;let heavy=P.combo===3;
  P.cd=heavy?.47:.307;P.swing=.22;
@@ -190,7 +190,7 @@ function motion(){let x=+(keys.KeyD||keys.ArrowRight||0)-+(keys.KeyA||keys.Arrow
 function dash(){
  if(P.dash>0)return;
  let m=motion(),a=m.x||m.y?atan2(m.y,m.x):aim();
- P.step=.175;P.dash=talent(1,1)?1.02:1.45;P.inv=talent(1,1)?.56:.33;P.dx=cos(a);P.dy=sin(a);P.face=P.dx<0?-1:1;
+ P.step=.175;P.dash=talent(1,1)?1.02:1.45;P.inv=talent(1,1)?.56:.33;P.dx=cos(a);P.dy=sin(a);turnHero(P.dx,P.dy);
  target=route=null;tone(300,55,.19,.04,'triangle')
 }
 function potion(){
@@ -258,13 +258,13 @@ function walkTo(o,click=false){
  }
  return true
 }
-function advance(x,y){let v=kit().speed*(P.web>0?.52:1)*stepDt/(hypot(x,y)||1);move(P,x*v,y*v);if(abs(x)>.05)P.face=x<0?-1:1;P.walk+=stepDt*10;P.back=y<-.22}
+function advance(x,y){let v=kit().speed*(P.web>0?.52:1)*stepDt/(hypot(x,y)||1);move(P,x*v,y*v);turnHero(x,y);P.walk+=stepDt*10}
 let stepDt=0;
 function playerUpdate(dt){
  stepDt=dt;
  for(let k of ['cd','dash','swing','inv','hurt'])P[k]=max(0,P[k]-dt);
  P.mp=min(mpMax(),P.mp+dt*((P.job===1?8.3:6.9)+(talent(0,2)?4:0)));
- let m=motion();P.back=false;
+ let m=motion();
  if(P.step>0){P.step-=dt;move(P,P.dx*dt*470,P.dy*dt*470);effect('dust',P.x,P.y-12,'#78fce0',.25,0,4);return}
  if(m.x||m.y){advance(m.x,m.y);target=route=null}
  else if(target){

@@ -29,6 +29,21 @@ function flame(x,y,id){
  if(j%2)box('#ffbc48',x+sin(j*59+tick)*13,y-15-n*34,1,2)
  }
 }
+// Shots travelling away from the camera pass under the player's silhouette.
+function behindPlayer(b){
+ return P&&!b.enemy&&sin(b.a)<-.35&&b.y<=P.y&&P.y-b.y<122&&abs(b.x-P.x)<77
+}
+function drawMissile(b){
+ let x=sx(b.x),y=sy(b.y)-17;
+ if(['arrow','lance','snipe'].includes(b.kind)){
+ let u=cos(b.a),w=sin(b.a)*YS,h=b.kind==='arrow'?18:29;
+ ln(b.c,x-u*h,y-w*h,x,y,b.kind==='arrow'?2:3);
+ for(let d of [-1,1])ln('#fff4c3',x,y,x-u*6+d*w*4,y-w*6-d*u*4,2);
+ spot(x,y,13,b.c,.54);return
+ }
+ spot(x,y,b.kind==='soul'?16:26,b.c,.58);
+ for(let j=0;j<7;j++)oval(j===0?'#fffbd8':b.c,x-cos(b.a)*j*3,y-sin(b.a)*j*3*YS,6-j,6-j)
+ }
 function renderWorld(menu){
  unit=(menu?2.28:1.66*zoom);VW=Math.ceil(W/unit);VH=Math.ceil(H/unit);
  let scale=unit>1.28?2:1;
@@ -36,7 +51,7 @@ function renderWorld(menu){
  ox=round(camera.x-VW/2+shake*(Math.random()-.5));oy=round(camera.y*YS-VH*(menu?.51:.514)+shake*(Math.random()-.5));g=v;
  for(let j=floor(oy/TS);j<=floor((oy+VH)/TS);j++)for(let i=floor(ox/TS);i<=floor((ox+VW)/TS);i++)v.drawImage(terrain(i,j),i*TS-ox,j*TS-oy);
  const visible=(o,m=75)=>sx(o.x)>-m&&sx(o.x)<VW+m&&sy(o.y)>-m&&sy(o.y)<VH+m+100;
- let list=[],lights=[];
+ let list=[],lights=[],player=!menu&&P?playerPose():null;
  around(camera.x,camera.y,max(VW,VH/YS)*.57+260,o=>{if(visible(o)&&!(menu&&['smith','sage','sign','chest'].includes(o.k))&&!(P&&(o.k==='flower'&&P.plants.includes(o.id)||o.k==='relic'&&P.rune)))list.push(o)});
  if(!menu){for(let e of mobs)if(visible(e)&&e.health>0)list.push(e);list.push(...allies,P)}
  else{
@@ -48,7 +63,7 @@ function renderWorld(menu){
  for(let o of list){
  let x=sx(o.x),y=sy(o.y);
  if(o.k==='tree'||o.k==='pillar'||o.k==='tent'||o.k==='arch')castShade(prop(o.k,o.b,o.i),x,y);
- if(!o.k)castShade(actor(o===P?kit().art:o.t),x,y);
+ if(!o.k)castShade(o===P?player.image:actor(o.t),x,y,o===P?player.flip:1);
  if(o.k==='tree'){
  ellipse(x+22,y-1,57,23,'#08172162');ellipse(x+11,y,32,12,'#08151a70');spot(x+14,y-4,53,'#0c1a25',.54)
  }else if(o.k==='tent')ellipse(x+5,y-2,70,17,'#0a1228a9');
@@ -101,10 +116,10 @@ function renderWorld(menu){
  if(o.web>0)for(let j=0;j<6;j++)ln('#ffccfe',x,y,x+17*cos(j*PI/3),y+11*sin(j*PI/3));
  let pose=o===P?kit().art:o.t;
  if(!act&&!o.walk&&['hero','necro','ranger','archer','knight','mage','guard','shaman','ram','bomber'].includes(pose)&&sin(tick*3.3+o.x*.08)>.3)f=4;
- let img=actor(pose,f,act,o.back&&!act);
+ let img=o===P?player.image:actor(pose,f,act),facing=o===P?player.flip:(o.face||1);
  let bob=o.t==='wisp'?sin(tick*3+o.x)*4:0;
- if(hero&&!act&&!o.back){
-  let a=(tick*.49+o.x*.019)%1,type=P===o?kit().art:o.t,d=o.face||1;
+ if(hero&&!act&&(o!==P||player.view===4)){
+  let a=(tick*.49+o.x*.019)%1,type=P===o?kit().art:o.t,d=facing;
   if(type==='necro')lights.push([x+d*24,y-48,19,'#4cffb6',.32+.15*sin(tick*5)]);
   else if(type==='hero'&&abs(a)>.88){
    let z=(abs(a)-.88)*8,q=round(4*sin(z*PI));
@@ -112,7 +127,12 @@ function renderWorld(menu){
    box('#fffbe4',u-q,h,2*q+1);box('#fffbe4',u,h-q,1,2*q+1)
   }
  }
- drawSprite(img,x,y+bob,o.face||1,o.inv>0&&sin(tick*42)>.35?.62:1,o.boss?1.15:o.ally?.78:o.elite?1.16:1,o.hurt>.075);
+ if(o===P){
+  v.save();v.globalCompositeOperation='lighter';
+  for(let b of bullets)if(behindPlayer(b))drawMissile(b);
+  v.restore()
+ }
+ drawSprite(img,x,y+bob,facing,o.inv>0&&sin(tick*42)>.35?.62:1,o.boss?1.15:o.ally?.78:o.elite?1.16:1,o.hurt>.075);
  if(o.shield>0){
   ellipse(x,y-23,30,35,'#ffb63933','#ffdc7d',2);
   for(let i=0;i<3;i++){let a=tick*3+i*TAU/3;
@@ -153,16 +173,7 @@ function renderWorld(menu){
  }
  v.globalCompositeOperation='lighter';
  for(let l of lights)spot(...l);
- for(let b of bullets){
- let x=sx(b.x),y=sy(b.y)-17;if(['arrow','lance','snipe'].includes(b.kind)){
- let u=cos(b.a),w=sin(b.a)*YS,h=b.kind==='arrow'?18:29;
- ln(b.c,x-u*h,y-w*h,x,y,b.kind==='arrow'?2:3);
- for(let d of [-1,1])ln('#fff4c3',x,y,x-u*6+d*w*4,y-w*6-d*u*4,2);
- spot(x,y,13,b.c,.54);continue
- }
- spot(x,y,b.kind==='soul'?16:26,b.c,.58);
- for(let j=0;j<7;j++)oval(j===0?'#fffbd8':b.c,x-cos(b.a)*j*3,y-sin(b.a)*j*3*YS,6-j,6-j)
- }
+ for(let b of bullets)if(!behindPlayer(b))drawMissile(b);
  for(let t of fx){
  let x=sx(t.x),y=sy(t.y),n=1-t.life/t.ttl,r=t.r;
  v.globalAlpha=clamp((1-n)*2,0,1);

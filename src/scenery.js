@@ -155,14 +155,14 @@ function timber(b,id){
   for(let j=0;j<40;j++){let u=r(42)-21;stroke(p[floor(r(4)+2)],1.3,u,r(6)-2,u+r(7)-4,-3-r(6))}
  })
 }
-function castShade(im,x,y){
+function castShade(im,x,y,flip=1){
  let shade=im.shadowImage;
  if(!shade){
   let f=im.factor||1;
   shade=canvas(im.width/f,im.height/f);let c=shade.getContext('2d');c.drawImage(im,0,0,shade.width,shade.height);
   c.globalCompositeOperation='source-in';c.fillStyle='#08121d';c.fillRect(0,0,shade.width,shade.height);im.shadowImage=shade
  }
- v.save();v.globalAlpha=.32;v.translate(x,y);v.transform(1,0,-.59,-.28,0,0);v.drawImage(shade,-shade.width/2,10-shade.height);v.restore()
+ v.save();v.globalAlpha=.32;v.translate(x,y);v.transform(flip,0,-.59,-.28,0,0);v.drawImage(shade,-shade.width/2,10-shade.height);v.restore()
 }
 // Layered cloth, plate, leather and weapons, drawn in a separate frame for each pose.
 function figure(t,f,act,back){
