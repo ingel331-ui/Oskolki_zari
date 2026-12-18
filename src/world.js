@@ -1,5 +1,5 @@
 'use strict';
-const YS=.785, WX=2420,WY=2200;
+const YS=.785; let WX=2420,WY=2200;
 const dist=(a,b)=>hypot(a.x-b.x,a.y-b.y);
 const camp={x:0,y:0,name:'Тихий стан'}, shrines=[
  {x:-1760,y:-630,name:'Янтарная роща',type:'warden',title:'Хранитель рощи',b:1},
@@ -11,6 +11,7 @@ function river(y){return 1010+sin(y*.004)*88+sin(y*.009)*16}
 function widthAt(y){return 72+sin(y*.011)*9+sin(y*.037)*4}
 function water(x,y){return abs(x-river(y))<widthAt(y)&&!bridges.some(v=>abs(y-v)<42)}
 function biome(x,y){
+ if(WX>2420){let k=outer(x,y);if(k>0)return k}
  let j=sin(.007*y)*63+sin(.009*x)*45;
  if(y< -1230+j&&abs(x)<-y*.57+j)return 4;
  if(y>690+j&&x<1400)return 3;
@@ -107,48 +108,7 @@ function terrain(tx,ty){
  let k=ty*500+tx;if(tileCache.has(k))return tileCache.get(k);
  let im=canvas(TS,TS),a=im.getContext('2d'),r=rng((tx*92821^(ty+100)*71699)+87),ox=tx*TS,oy=ty*TS;
  const fill=(c,x,y,w,h)=>{a.fillStyle=c;a.fillRect(floor(x),floor(y),floor(w),floor(h))};
- let paths=['#462632','#713725','#98532d','#ad6834','#c78043','#ecac5a'],flags=['#302534','#433749','#605264','#776676','#947e82','#baa195'];
- let ground=(x,y)=>hypot(x,y)<98||shrines.some(q=>hypot(q.x-x,q.y-y)<131)||hypot(x-ruin.x,y-ruin.y)<96;
- let areas=new Uint8Array(4096);
- for(let j=0;j<TS;j+=4)for(let i=0;i<TS;i+=4){
-  let x=ox+i,y=(oy+j)/YS,b=biome(x,y),p=shades[b];
-  let f=sin(x*.047+y*.012)+sin(x*.021-y*.037)+cos(x*.071+y*.082)*.49+sin(.151*x-y*.033)*.23;
-  let v=clamp(floor(3.12+.87*f+r(.7)),1,5),d=way(x,y)+sin(.079*y+.1*x)*3+sin(x*.027-y*.044)*5+r(7),pl=ground(x,y);
-  let z=pl?2:d<34?1:0,soil=pl||b===4?flags:paths,c=z?soil[clamp(floor(4.45+r(1.3)-d*.125),0,4)]:p[d<39?1:v];
-  if(pl)c=flags[1];
-  let wx=x-river(y),w=widthAt(y);
-  if(abs(wx)<w+6){z=3;c=['#143570','#185592','#1c82b7','#24b4c8','#56ddd7','#bef5df'][clamp(floor(4.7-(w-abs(wx))/8+r(.7)),0,5)]}
-  areas[j*16+i/4]=z;
-  fill(c,i,j,4,4)
- }
- // Masonry is anchored in world coordinates, also across tile seams.
- for(let j=-16;j<=TS;j+=16)for(let i=-32+(j%32?16:0);i<=TS;i+=32){
-  let x=ox+i,y=(oy+j)/YS;if(!ground(x+15,y+9))continue;
-  let q=rng(x*3289^(oy+j)*1531),u=2+floor(q(2)),c=flags[u];
-  fill(flags[0],i,j,32,16);fill(c,i+1,j+1,30,12);fill(flags[1],i+2,j+13,28,2);
-  fill(flags[u+1],i+3,j+1,25,2);fill(flags[u+1],i+1,j+2,2,9);
-  fill(flags[2],i+28,j+3,3,9);fill(flags[2],i+7,j+11,21,2);
-  if(q()<.4){let m=i+5+q(16);for(let l=0;l<4;l++)fill(flags[1],m+(l<2?l:4-l)*2,j+2*l,3,2)}
-  if(q()<.23){fill('#383042',i+25,j+11,7,4);fill('#655467',i+26,j+9,5,2)}
- }
- for(let n=0;n<1740;n++){
-  let i=r(TS)|0,j=r(TS)|0,x=ox+i,y=(oy+j)/YS,b=biome(x,y),p=shades[b],z=areas[(j>>2)*64+(i>>2)];
-  if(z===3){if(r()<.47)fill(r()<.18?'#84f8ed':r()<.5?'#1351a1':'#1b72ae',i,j,3+r(16),2);continue}
-  if(z===2){if(r()<.41)fill(flags[2+floor(r(3))],i,j,2+r(4),2);continue}
-  if(z===1){
-   let c=b===4?flags:paths;
-   if(r()<.7){let q=1+floor(r(4));fill(c[q],i,j,3+r(6),2);fill(c[q+1],i+2,j-1,3,1)}
-   else if(r()<.32){let l=5+r(7);fill(c[0],i-1,j+2,l+2,4);fill(c[2],i,j,l,5);fill(c[4],i+1,j,l-2,3);fill(c[5],i+2,j,l-4,1)}
-   continue
-  }
-  let q=1+floor(r(4));fill(p[q],i,j,2+r(6),2);
-  if(n%4===0){
-   let h=2+floor(r(4));
-   fill(p[1],i-1,j,8,2);fill(p[q],i-1,j-2,3,3);fill(p[q+1],i-3,j-4,2,3);
-   fill(p[q+1],i+2,j-h,2,h+2);fill(p[q+2],i+3,j-h-2,2,3);fill(p[q+1],i+5,j-2,2,2);
-   if(n%56===0){let c=['#ffca31','#ffe689','#e4ffff','#fa97ff','#ff6b2c'][b];fill(p[0],i,j-h,6,3);fill(c,i,j-h-1,4,3);fill('#fffacb',i,j-h-2,2,2);fill(c,i+7,j-h+1,2,2)}
-  }
- }
+ paintTile(a,ox,oy);
  for(let y of bridges){
  let x=round(river(y))-ox,v=round(y*YS)-oy;
  if(v<-42||v>TS+42||x<-125||x>TS+125)continue;

@@ -25,8 +25,8 @@ function reinforce(){
 }
 reinforce();
 function enemyAt(s){
- const maxHp=round(foes[s.t][1]*(s.elite?1.68:1));
- return {...s,sx:s.x,sy:s.y,health:maxHp,maxHp,cd:.47+.11*(s.id%4),wind:0,hurt:0,slow:0,face:1,walk:0,serial:0,locked:false,
+ const stats=monsterStats(s),maxHp=stats.maxHp;
+ return {...s,...stats,sx:s.x,sy:s.y,health:maxHp,maxHp,cd:.47+.11*(s.id%4),wind:0,hurt:0,slow:0,face:1,walk:0,serial:0,locked:false,
   hex:0,guardBreak:0,charge:0,heal:1.6,rage:false,kind:'',shift:0,shout:0,curse:0}
 }
 function guarding(e){return e.t==='guard'&&e.guardBreak<=0&&!e.wind&&!e.slow}
@@ -45,6 +45,7 @@ function enemyUpdate(e,dt){
  }
  for(let k of ['hurt','slow','hex','guardBreak','shout'])if(e[k]>0)e[k]=max(0,e[k]-dt);
  if(e.slow>0)return;
+ if(e.trait==='Стужа'&&e.locked&&d<92&&P.inv<=0)P.web=max(P.web,.15);
  const f=foes[e.t],a=angle(e,P),angry=e.boss&&e.health<e.maxHp*.5;
  if(!e.locked&&d>(e.boss?269:e.t==='archer'?235:208)){e.walk=0;return}
  let retreat=dist(P,camp)<174||hypot(e.sx-e.x,e.sy-e.y)>(e.boss?330:370)||d>425;
@@ -54,8 +55,8 @@ function enemyUpdate(e,dt){
  }
  if(!e.locked)aggro(e);
  e.face=cos(a)<0?-1:1;
- let hit=f[2]*(e.elite?1.32:1)*(angry?1.12:1);
- e.cd=max(0,e.cd-dt*(e.elite?1.3:1));
+ let hit=f[2]*e.strength*(e.elite?1.32:1)*(angry?1.12:1);
+ e.cd=max(0,e.cd-dt*e.speed*(e.elite?1.3:1));
  if(e.elite&&(e.heal-=dt)<0){
   e.heal=5.7;e.shout=1.2;effect('wave',e.x,e.y,'#ffb43b',.55,0,122);
   for(let q of nearEnemies(e,122))q.shout=1.9
@@ -76,6 +77,10 @@ function enemyUpdate(e,dt){
   e.wind-=dt;if(e.wind>0)return;
   let b=e.attack;
   switch(e.kind){
+   case 'storm':
+    for(let j=-1;j<=1;j++)hazard(e.tx+j*58*cos(b),e.ty+j*58*sin(b),37,.72+.15*(j+1),hit);break;
+   case 'frost':
+    for(let j=0;j<9;j++)shot(e,b+j*TAU/9,168,hit,true,'#56dfff',2.2,'frost');break;
    case 'charge':e.charge=.49;break;
    case 'web':
     if(hypot(e.tx-P.x,e.ty-P.y)<e.aoe+4&&P.inv<=0){P.web=1.65;damage(hit);num(P,'Паутина','#e3d3ff')}
@@ -92,8 +97,15 @@ function enemyUpdate(e,dt){
     if(e.elite)hazard(e.tx+53*cos(b+1.57),e.ty+53*sin(b+1.57),39,.97,hit);
     break;
    case 'ring':{
-    let n=[10,14,11,14][e.id]+(angry?4:0);
-    for(let i=0;i<n;i++)shot(e,b+i*TAU/n,[158,101,119,141][e.id]+(angry?18:0),hit*.78,true,['#ff7c29','#70ceff','#b585ff','#fc4d79'][e.id],2.65);
+    let phase=e.hunt??e.id;
+    if(e.hunt!=null){
+     if(phase===0)for(let j=0;j<3;j++)hazard(P.x+j*34*cos(b),P.y+j*34*sin(b),42,.78+j*.29,hit*.79);
+     if(phase===1)for(let j=-2;j<=2;j++)shot(e,b+j*.19,245,hit,true,'#71deff',1.7,'frost');
+     if(phase===2)for(let j=0;j<6;j++)hazard(P.x+86*cos(TAU*j/6),P.y+86*sin(TAU*j/6),41,.92,hit*.8);
+     if(phase===3)for(let j=-2;j<=2;j++)hazard(P.x+j*55,P.y,38,1+j*.12,hit);
+    }
+    let n=[10,14,11,14][phase]+(angry?4:0);
+    for(let i=0;i<n;i++)shot(e,b+i*TAU/n,[158,101,119,141][phase]+(angry?18:0),hit*.78,true,['#ff7c29','#70ceff','#b585ff','#fc4d79'][phase],2.65);
     if(e.id===3&&angry)for(let i=0;i<n;i++)shot(e,b+(i+.5)*TAU/n,83,hit*.62,true,'#ffb34e',3.25);
     if(e.id===1||e.id===3)hazard(P.x,P.y,56,1.1,hit);
     effect('wave',e.x,e.y,'#ff507b',.34,0,76);tone(195,61,.35);break
@@ -107,18 +119,23 @@ function enemyUpdate(e,dt){
    default:
     effect('wave',e.tx,e.ty,'#ff7645',.24,0,e.aoe);
     if(hypot(P.x-e.tx,P.y-e.ty)<e.aoe+5)damage(hit);
-    if(e.boss&&angry)hazard(e.tx,e.ty,e.aoe,.69,hit*.7);
+    if(e.t==="reaver"||e.boss&&angry)hazard(e.tx,e.ty,e.aoe,.69,hit*.7);
     if(e.t==='guard')e.guardBreak=1.1
   }
   e.cd=(e.boss?(angry?.5:.76):e.t==='bomber'?1.44:e.t==='ram'?1.64:.93)+Math.random()*.27;return
  }
  let special=e.boss&&e.serial%3===0;
  if((d<f[4]||special&&d<263)&&!e.cd){
-  e.kind=special?'ring':e.t==='ram'?'charge':e.t==='shaman'?'heal':e.t==='bomber'?'bomb':e.t==='spider'?'web':f[4]>100?'shot':'hit';
+  if(e.t==='fang'&&e.serial%2===0){
+   let x=P.x+cos(a)*29,y=P.y+sin(a)*29;
+   if(!solid(e,x,y)){blast(e,'#b6e8ff',6);e.x=x;e.y=y;blast(e,'#b6e8ff',6)}
+  }
+  e.kind=special?'ring':e.t==='seer'?'storm':e.t==='revenant'?'frost':e.t==='ram'?'charge':e.t==='shaman'?'heal':e.t==='bomber'?'bomb':e.t==='spider'?'web':f[4]>100?'shot':'hit';
   e.wind=e.delay=e.boss?(angry?.48:.63):e.kind==='charge'?.64:e.kind==='shot'?.48:e.kind==='heal'?.55:.4;
   e.attack=a;e.serial++;e.walk=0;
-  e.aoe=e.boss?[50,69,42,59][e.id]:e.kind==='web'?39:e.t==='guard'?37:28;
-  let r=min(d,e.kind==='bomb'||e.kind==='web'?260:43);e.tx=e.x+cos(a)*r;e.ty=e.y+sin(a)*r;return
+  e.aoe=e.boss?[50,69,42,59][e.hunt??e.id]:e.kind==='web'?39:e.t==='guard'?37:28;
+  if(e.t==='fang'){e.tx=P.x;e.ty=P.y;e.aoe=35;return}
+  let r=min(d,e.kind==='storm'||e.kind==='bomb'||e.kind==='web'?260:43);e.tx=e.x+cos(a)*r;e.ty=e.y+sin(a)*r;return
  }
  let ranged=f[4]>110&&e.t!=='ram',back=ranged&&d<96&&e.cd>.19;
  let side=ranged&&d<f[4]*.78&&e.cd>.14;
@@ -126,7 +143,7 @@ function enemyUpdate(e,dt){
  if(back)dir+=PI;else if(side)dir+=e.id%2?1.57:-1.57;
  else if(e.t==='hound'&&d>71)dir+=(e.id%2?.61:-.61);
  if(d>f[4]*.78||back||side){
-  let v=f[3]*(angry?1.26:1)*(e.shout>0?1.4:1)*(back?.73:side?.55:1)*dt,dx=cos(dir),dy=sin(dir);
+  let v=f[3]*e.speed*(angry?1.26:1)*(e.shout>0?1.4:1)*(back?.73:side?.55:1)*dt,dx=cos(dir),dy=sin(dir);
   for(let q of mobs){if(q===e||abs(q.x-e.x)>33||abs(q.y-e.y)>33)continue;let l=dist(q,e);if(l<31&&l>0){dx+=(e.x-q.x)/l*.82;dy+=(e.y-q.y)/l*.82}}
   let x=e.x,y=e.y;move(e,dx*v,dy*v);if(abs(x-e.x)+abs(y-e.y)<v*.19)move(e,-dy*v,dx*v);
   e.walk+=dt*9

@@ -16,7 +16,7 @@ function ellipse(x,y,a,b,c,stroke=null,w=1){
 function drawSprite(im,x,y,dir=1,alpha=1,scale=1,flash=false){
  v.save();v.translate(round(x),round(y));v.scale(dir*scale,scale);v.globalAlpha=alpha;
  if(flash)v.filter='brightness(230%) saturate(65%)';
- v.drawImage(im,-(im.width>>1),10-im.height);v.restore()
+ let f=im.factor||1;v.drawImage(im,-im.width/(2*f),10-im.height/f,im.width/f,im.height/f);v.restore()
 }
 function flame(x,y,id){
  let a=tick*8+id;
@@ -31,7 +31,8 @@ function flame(x,y,id){
 }
 function renderWorld(menu){
  unit=(menu?2.28:1.66*zoom);VW=Math.ceil(W/unit);VH=Math.ceil(H/unit);
- if(VW!==scW||VH!==scH){scW=scene.width=VW;scH=scene.height=VH;v=scene.getContext('2d');v.imageSmoothingEnabled=false}
+ let scale=unit>1.28?2:1;
+ if(VW!==scW||VH!==scH||scene.width!==VW*scale){scW=VW;scH=VH;scene.width=VW*scale;scene.height=VH*scale;v=scene.getContext('2d');v.scale(scale,scale);v.imageSmoothingEnabled=true}
  ox=round(camera.x-VW/2+shake*(Math.random()-.5));oy=round(camera.y*YS-VH*(menu?.51:.514)+shake*(Math.random()-.5));g=v;
  for(let j=floor(oy/TS);j<=floor((oy+VH)/TS);j++)for(let i=floor(ox/TS);i<=floor((ox+VW)/TS);i++)v.drawImage(terrain(i,j),i*TS-ox,j*TS-oy);
  const visible=(o,m=75)=>sx(o.x)>-m&&sx(o.x)<VW+m&&sy(o.y)>-m&&sy(o.y)<VH+m+100;
@@ -46,6 +47,8 @@ function renderWorld(menu){
  let dim=.013+(1-cos(now*.037))*.087;
  for(let o of list){
  let x=sx(o.x),y=sy(o.y);
+ if(o.k==='tree'||o.k==='pillar'||o.k==='tent'||o.k==='arch')castShade(prop(o.k,o.b,o.i),x,y);
+ if(!o.k)castShade(actor(o===P?kit().art:o.t),x,y);
  if(o.k==='tree'){
  ellipse(x+22,y-1,57,23,'#08172162');ellipse(x+11,y,32,12,'#08151a70');spot(x+14,y-4,53,'#0c1a25',.54)
  }else if(o.k==='tent')ellipse(x+5,y-2,70,17,'#0a1228a9');
@@ -123,9 +126,9 @@ function renderWorld(menu){
  }else if(k==='relic'){
  crystal(x,y-10+3*sin(tick*3),25,3);lights.push([x,y-23,45,'#b487ff',.54])
  }else{
- let active=k==='altar'&&P&&(P.seals.includes(o.id)||o.id===3&&P.won);
+ let active=k==='altar'&&P&&(o.hunt!=null?P.hunts.includes(o.hunt):P.seals.includes(o.id)||o.id===3&&P.won);
  let im=prop(k==='chest'&&P&&P.opened.includes(o.id)?'open':k,o.b,active?1:o.i);
- let fade=!menu&&['tree','pillar','tent','arch'].includes(k)&&list.some(z=>(z===P||!z.k&&(z.locked||z.ally||z===hover||z===target))&&abs(o.x-z.x)<(k==='pillar'?28:69)&&o.y>z.y&&o.y-z.y<(im.height+18)/YS);
+ let fade=!menu&&['tree','pillar','tent','arch'].includes(k)&&list.some(z=>(z===P||!z.k&&(z.locked||z.ally||z===hover||z===target))&&abs(o.x-z.x)<(k==='pillar'?28:69)&&o.y>z.y&&o.y-z.y<(im.height/(im.factor||1)+18)/YS);
  drawSprite(im,x,y,1,fade?.23:1);
  if(k==='torch'||k==='fire')flame(x,y-(k==='fire'?6:39),x);
  if(k==='tent'){
@@ -139,6 +142,7 @@ function renderWorld(menu){
  lights.push([x,y-10,35,'#ffbb37',.27]);let l=floor(2+sin(tick*4)*2);box('#fff89f',x+7-l,y-17,l*2+1);box('#fff89f',x+7,y-17-l,1,l*2+1)}
  }
  }
+ if(P)drawGemDrops();
  for(let t of drops)if(visible(t))drawSprite(icon('pot'),sx(t.x),sy(t.y)+4+sin(5*tick)*2,1,1,.7);
  // Dusk tint, pools of light, drifting embers.
  v.fillStyle='rgba(10,20,48,'+dim+')';v.fillRect(0,0,VW,VH);
@@ -162,6 +166,13 @@ function renderWorld(menu){
  for(let t of fx){
  let x=sx(t.x),y=sy(t.y),n=1-t.life/t.ttl,r=t.r;
  v.globalAlpha=clamp((1-n)*2,0,1);
+ if(t.k==='arc'){
+  let u=x,b=y-20;
+  for(let i=1;i<=8;i++){
+   let d=x+r*cos(t.a)*i/8,h=y-20+r*YS*sin(t.a)*i/8+(i===8?0:6*sin(i*16+n*3));
+   ln(t.c,u,b,d,h,2);u=d;b=h
+  }
+ }
  if(t.k==='fall')ln(t.c,x,y,x-5,y-18,2);
  if(t.k==='drain'){
   let a=t.a;for(let j=0;j<8;j++){let z=clamp(n-.02*j,0,1);oval(t.c,x+cos(a)*r*z,y+sin(a)*r*z*YS-16-15*sin(z*PI),2,2)}
@@ -185,7 +196,7 @@ function renderWorld(menu){
  v.globalAlpha=1
  }
  // Petals, snow, cinders and motes move at two depths over the terrain.
- let region=biome(camera.x,camera.y),rate=[7,31,52,-11,-39][region];
+ let region=[0,1,2,3,4,3,2,0,4][biome(camera.x,camera.y)],rate=[7,31,52,-11,-39][region];
  let W0=VW+30,H0=VH+30;
  for(let i=0;i<(region===2?120:54);i++){
   let depth=i%2?.71:1.09,t=tick*depth;
@@ -207,5 +218,5 @@ function renderWorld(menu){
  let vign=v.createRadialGradient(VW/2,VH*.46,VH*.22,VW/2,VH*.46,VW*.61);
  vign.addColorStop(0,'#03141b00');vign.addColorStop(.63,'#06111b32');vign.addColorStop(1,'#040d19c3');v.fillStyle=vign;v.fillRect(0,0,VW,VH);
  if(blood>0){v.fillStyle='rgba(164,13,31,'+blood*.44+')';v.fillRect(0,0,VW,VH)}
- ctx.imageSmoothingEnabled=false;ctx.drawImage(scene,0,0,VW*unit,VH*unit);
+ ctx.imageSmoothingEnabled=true;ctx.drawImage(scene,0,0,VW*unit,VH*unit);
 }
