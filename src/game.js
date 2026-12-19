@@ -8,8 +8,8 @@ const foes={
  guard:['Щитоносец',115,20,53,46,34],shaman:['Шаман',73,10,63,164,28],
  ram:['Таран',124,23,74,135,35],spider:['Ткачиха',58,9,91,89,20],
  archer:['Егерь',70,13,67,206,24],bomber:['Подрывник',77,22,54,174,26],
- warden:['Хранитель рощи',505,22,64,56,125],queen:['Владычица сумерек',538,18,59,149,140],
- colossus:['Ледяной исполин',595,24,55,60,145],lord:['Король без солнца',1350,29,76,63,300]};
+ warden:['Хранитель рощи',14400,119,65,56,125],queen:['Владычица сумерек',62800,325,71,176,140],
+ colossus:['Ледяной исполин',34200,221,69,60,145],lord:['Громокрыл, царь гроз',126000,466,81,245,300]};
 function ring(){[392,494,587,784].forEach((n,i)=>tone(n,n,1,.06,'sine',i*.09))}
 function notifyHero(s){notice=s;nt=3.25}
 function fresh(job=0){
@@ -32,7 +32,7 @@ function recover(o){
  n.armor=min(4,floor(n.armor));n.blade=min(4,floor(n.blade));
  if(water(n.x,n.y))Object.assign(n,{x:0,y:30});n.level=max(1,floor(n.level));return n
 }
-function snapshot(){let o=fresh();for(let k in o)o[k]=P[k];return JSON.stringify(o)}
+function snapshot(){let o=fresh();for(let k in o)o[k]=P[k];if(P.arena){o.x=shrines[3].x;o.y=shrines[3].y}return JSON.stringify(o)}
 function read(){try{let s=localStorage.getItem(SAVE)||localStorage.getItem('embers.dawn.v2')||localStorage.getItem('embers.dawn.v1');return s?recover(JSON.parse(s)):null}catch{return null}}
 let saved=null;
 function save(){
@@ -48,7 +48,7 @@ function grant(xp){
  while(P.xp>=limit()){P.xp-=limit();P.level++;P.points++;P.hp=hpMax();P.mp=mpMax();notifyHero('Уровень '+P.level+([2,5,8].includes(P.level)?'  •  Новый талант [T]':'  •  Улучшите героя [I]'));blast(P,'#ffdf83',30);ring()}
  saveDelay=.45
 }
-function alive(s){if(s.hunt!=null)return !P.hunts.includes(s.hunt);return s.boss?s.id===3?P.seals.length===3&&!P.won:!P.seals.includes(s.id):!P.kills.includes(s.id)}
+function alive(s){if(s.hunt!=null)return !P.hunts.includes(s.hunt);return s.boss?s.id===3?false:!P.seals.includes(s.id):!P.kills.includes(s.id)}
 function respawn(){
  mobs=seeds.filter(alive).map(enemyAt);gemFX=[];recentGem=[];
  resetPowers();bullets=[];fx=[];drops=[];floaters=[]
@@ -58,12 +58,13 @@ function transition(m){
  if(m==='play')importErr=''
 }
 function start(obj){
- P=Object.assign(recover(obj),{swing:0,step:0,dx:0,dy:0,face:1,heading:4,attackDir:4,a:0,walk:0,combo:0,last:0,cd:0,fire:0,ice:0,dash:0,inv:0,hurt:0});
+ P=Object.assign(recover(obj),{arena:false,flask:0,swing:0,step:0,dx:0,dy:0,face:1,heading:4,attackDir:4,a:0,walk:0,combo:0,last:0,cd:0,fire:0,ice:0,dash:0,inv:0,hurt:0});
  P.hp=clamp(P.hp,1,hpMax());P.mp=clamp(P.mp,0,mpMax());camera={x:P.x,y:P.y};mark=null;time=0;shake=blood=nt=0;zone=area(P);zt=2.4;
  respawn();transition('play');save()
 }
 function backTitle(){save();transition('title');camera={x:-34,y:-129};P=null}
 function writable(){
+ if(P.arena)return [];
  return points.filter(o=>!(o.k==='chest'&&P.opened.includes(o.id)||o.k==='relic'&&P.rune!==0||o.k==='flower'&&P.plants.includes(o.id)))
 }
 function nearby(){
@@ -72,6 +73,7 @@ function nearby(){
  return best
 }
 function use(o=nearby()){
+ if(P.arena){openTab('retreat');return}
  if(!o||dist(P,o)>64){notifyHero('Подойдите ближе');return}
  target=null;route=null;
  if(o.k==='sage'){
@@ -81,24 +83,26 @@ function use(o=nearby()){
  else if(o.k==='altar'){
  if(o.hunt!=null){if(P.hunts.includes(o.hunt)){rest();transition('camp')}else notifyHero('Победите цель охоты')}
  else if(P.seals.includes(o.id)){rest();transition('camp')}
- else if(o.id===3&&!P.won)notifyHero(P.seals.length<3?'Соберите три осколка зари':'Победите Короля без солнца');
- else if(P.won&&o.id===3)transition('win');else notifyHero('Победите стража святилища')
+ else if(o.id===3)transition('gate');
+ else notifyHero('Победите стража святилища')
  }else if(o.k==='chest'){
  P.opened.push(o.id);let n=o.id===0?24:28+(o.id*37)%43;P.gold+=n;P.potions++;grant(12);notifyHero('Сундук  •  +'+n+' монет, +1 зелье');blast(o,'#ffbf49',19);ring()
  }else if(o.k==='flower'){P.plants.push(o.id);P.potions++;notifyHero('Златоцвет  •  +1 зелье');tone(570,890,.3)}
  else if(o.k==='relic'){P.rune=1;notifyHero('Лунная руна  •  Вернитесь к Мире');ring();mark={...camp}}
  save()
 }
-function rest(){P.hp=hpMax();P.mp=mpMax();P.potions=max(P.potions,3);ring();save()}
+function rest(){P.flask=0;P.hp=hpMax();P.mp=mpMax();P.potions=max(P.potions,3);ring();save()}
 function travel(site){
  const h=hunts.indexOf(site);
  if(site!==camp&&!(h>=0?P.hunts.includes(h):P.seals.includes(shrines.indexOf(site))))return;
  P.x=site.x;P.y=site.y+(h>=0?-5:22);P.step=0;P.inv=1.5;camera={x:P.x,y:P.y};bullets=[];fx=[];resetPowers();mark=null;transition('play');rest()
 }
 function revive(){
+ if(P.arena){leaveCitadel();notifyHero('Вы вернулись к Вратам грозы');return}
  P.x=0;P.y=30;P.step=P.swing=P.ice=P.dash=P.fire=P.cd=0;P.inv=1;camera={x:P.x,y:P.y};respawn();transition('play');rest();notifyHero('Вы вернулись в Тихий стан')
 }
 function solid(o,x,y){
+ if(P?.arena)return outsideRing(x,y);
  if(abs(x)>WX||abs(y)>WY||water(x,y))return true;
  let stop=false;around(x,y,64,q=>{
  if(q.r&&(x-q.x)**2+(y-q.y)**2<(q.r+7)**2)stop=true;
@@ -113,26 +117,30 @@ function effect(k,x,y,c,ttl,a=0,r=0,vx=0,vy=0){fx.push({k,x,y,c,life:ttl,ttl,a,r
 function blast(o,c,n=9){for(let j=0;j<n;j++){let a=Math.random()*TAU,r=25+Math.random()*85;effect('dust',o.x,o.y-24,c,.23+Math.random()*.44,a,1+Math.random()*2,cos(a)*r,sin(a)*r-39)}}
 function num(o,v,c){floaters.push({x:o.x+Math.random()*14-7,y:o.y-(o.boss?104:53),s:String(v),c,life:.82})}
 function hurt(e,d,stun=0){
- if(e.health<=0)return;
+ if(e.health<=0||e.airborne)return;
  aggro(e);
  if(guarding(e)&&!stun){d*=.48;if(e.hurt<=0)num({...e,y:e.y-22},'Блок','#a8daff')}
  if(e.hex>0)d*=1.35;
+ if(e.t==='lord'&&e.stage==='rest'&&e.serial>0)d*=1.18;
  if(e.trait==='Панцирь'&&!e.guardBreak&&e.health>e.maxHp*.55)d*=.68;
  if(talent(2,0)&&e.health<e.maxHp*.35)d*=1.4;
  let crit=Math.random()<(talent(0,0)?.23:.12);
- d=round(d*(crit?1.65:1));e.health-=d;e.hurt=.14;e.slow=max(e.slow,stun*(e.boss?.45:1));
+ d=round(d*(crit?1.65:1));e.health-=d;e.hurt=.14;e.slow=max(e.slow,e.t==='lord'?0:e.boss?min(.17,stun*.22):stun);
  num(e,d+(crit?'!':''),crit?'#ffcd58':'#fff4db');blast(e,stun?'#a8faff':'#ffae5a',crit?12:6);
  if(e.health>0)return;
+ if(e.t==='lord'&&P.won){
+  blast(e,'#fff2ac',18);P.hp=hpMax();P.mp=mpMax();transition('win');ring();save();return
+ }
  if(e.trait==='Взрыв')hazard(e.x,e.y,62,.91,20*e.strength);
  if(talent(1,0))recoverLife(4);
- gemReward(e);grant(round(foes[e.t][5]*(e.elite?2:1)*(1+.05*((e.lv||1)-1))));blast(e,'#fff2ac',18);tone(215,42,.32,.07,'triangle');
+ gemReward(e);grant(rewardXP(e));blast(e,'#fff2ac',18);tone(215,42,.32,.07,'triangle');
  if(e.hunt!=null)huntClear(e);
  else if(e.boss){
- P.gold+=100;P.potions+=2;P.hp=hpMax();P.mp=mpMax();ring();
+ P.gold+=e.lv*10;P.potions+=2;P.hp=hpMax();P.mp=mpMax();ring();
  if(e.id!==3){P.seals.push(e.id);if(mark&&dist(mark,shrines[e.id])<200)mark=null;
  notifyHero('Осколок зари  •  '+P.seals.length+' из 3  •  Камень пробуждён');
- if(P.seals.length===3){let s=seeds[3];mobs.push(enemyAt(s));mark={...shrines[3]}}}
- else {P.won=true;transition('win')}
+ if(P.seals.length===3){mark={...shrines[3]};notifyHero('Три осколка собраны  •  Врата грозы открыты')}}
+ else {P.won=true;mark=null;transition('win')}
  }else {P.kills.push(e.id);let val=(6+(e.id*41)%9)*(e.elite?3:1);P.gold+=val;num({...e,y:e.y+36},'+'+val,'#ffcf65');if(e.id%5===0)drops.push({x:e.x,y:e.y,life:55})}
  if(target===e){target=null;mouse.down=false}save()
 }
@@ -175,9 +183,10 @@ function dash(){
  target=route=null;tone(300,55,.19,.04,'triangle')
 }
 function potion(){
+ if(P.flask>0&&combatBoss())return;
  if(P.hp===hpMax()){notifyHero('Здоровье уже восстановлено');return}
  if(P.potions===0){notifyHero('Соберите златоцвет или отдохните у огня');return}
- let n=min(hpMax()-P.hp,round(.56*hpMax()));P.hp+=n;P.potions--;num(P,'+'+n,'#76ffbb');blast(P,'#57ffb2');tone(330,660,.32);save()
+ let n=min(hpMax()-P.hp,round(.56*hpMax()));P.hp+=n;P.potions--;P.flask=combatBoss()?4:0;num(P,'+'+n,'#76ffbb');blast(P,'#57ffb2');tone(330,660,.32);save()
 }
 // Find a walkable route around solid scenery for a single click.
 // Hold the button to steer continuously, or use the movement keys.
@@ -243,6 +252,7 @@ function advance(x,y){let v=kit().speed*(P.web>0?.52:1)*stepDt/(hypot(x,y)||1);m
 let stepDt=0;
 function playerUpdate(dt){
  stepDt=dt;
+ if(P.flask>0)P.flask=combatBoss()?max(0,P.flask-dt):0;
  for(let k of ['cd','dash','swing','inv','hurt'])P[k]=max(0,P[k]-dt);
  P.mp=min(mpMax(),P.mp+dt*((P.job===1?8.3:6.9)+(talent(0,2)?4:0)));
  let m=motion();
@@ -280,10 +290,10 @@ function update(dt){
 function pointClick(){
  let m=worldMouse(),q=null,best=40;
  for(let e of mobs){
- let dy=(e.y-m.y)*YS,d=hypot(m.x-e.x,dy-clamp(dy,e.boss?34:16,e.boss?60:31))-(e.boss?10:0);
+ let dy=(e.y-m.y)*YS,d=hypot(m.x-e.x,dy-clamp(dy,e.boss?34:16,e.t==='lord'?99:e.boss?60:31))-(e.t==='lord'?28:e.boss?10:0);
  if(d<best&&e.health>0){q=e;best=d}}
  if(!q)for(let o of writable()){
- let dy=(o.y-m.y)*YS,d=hypot(m.x-o.x,dy-(o.k==='sage'||o.k==='smith'?clamp(dy,14,51):o.k==='altar'?clamp(dy,12,31):6));
+ let dy=(o.y-m.y)*YS,d=hypot(m.x-o.x,dy-(o===stormGate?clamp(dy,0,90):o.k==='sage'||o.k==='smith'?clamp(dy,14,51):o.k==='altar'?clamp(dy,12,31):6));
  if(d<min(best,26)){q=o;best=d}}
  return q
 }

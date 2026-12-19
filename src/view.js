@@ -5,6 +5,42 @@ function resize(){
  S=min(cv.width/1280,cv.height/720);W=cv.width/S;H=cv.height/S
 }
 const sx=x=>round(x-ox), sy=y=>round(y*YS-oy);
+// These warnings use the same radii and angles as struckBy().
+function drawSeal(f){
+ if(f.life>f.show)return;
+ const k=1-f.life/f.show,u=sx(f.x),v=sy(f.y),c=f.c;
+ g.save();g.translate(u,v);g.scale(1,YS);
+ if(f.shape==='lane')g.rotate(f.angle);
+ const edge=f.life<.25?'#fff5b4':c;
+ g.lineWidth=2;g.strokeStyle=edge;g.fillStyle='#d82e3f3b';
+ if(f.shape==='lane'){
+  const l=f.length,r=f.r;
+  g.fillRect(-l,-r,2*l,2*r);g.strokeRect(-l,-r,2*l,2*r);
+  g.fillStyle=c+'43';g.fillRect(-l,-r*k,2*l,2*r*k);
+  for(let i=-l+18;i<l-4;i+=26){
+   for(let d of [-1,1]){
+    let y=d*r*(.83-.51*k);
+    ln(c,i-5,y+d*6,i,y,1.7);ln(c,i,y,i+5,y+d*6,1.7)
+   }
+  }
+  ln(edge,-l,0,l,0,k*2+.44)
+ }else{
+  const r=f.r,inner=f.inner||0;
+  function annulus(R){
+   g.beginPath();g.arc(0,0,R,0,TAU);
+   if(inner){g.moveTo(inner,0);g.arc(0,0,inner,0,TAU)}
+   g.fill('evenodd');g.stroke()
+  }
+  annulus(r);g.fillStyle=c+'45';g.lineWidth=1;annulus(inner+(r-inner)*k);
+  for(let j=0;j<18;j++){
+   const a=j*TAU/18+k*.54;
+   ln(edge,(r-6)*cos(a),(r-6)*sin(a),r*cos(a),r*sin(a),2)
+  }
+  if(!inner){ln(edge,-9,0,9,0,2);ln(edge,0,-9,0,9,2)}
+ }
+ g.restore()
+}
+
 function worldMouse(){return{x:mouse.x/unit+ox,y:(mouse.y/unit+oy)/YS}}
 function spot(x,y,r,c,alpha=1){
  let a=v.createRadialGradient(x,y,0,x,y,r);a.addColorStop(0,c);a.addColorStop(1,c.slice(0,7)+'00');v.globalAlpha=alpha;v.fillStyle=a;v.fillRect(x-r,y-r,2*r,2*r);v.globalAlpha=1
@@ -35,6 +71,9 @@ function behindPlayer(b){
 }
 function drawMissile(b){
  let x=sx(b.x),y=sy(b.y)-17;
+ if(b.kind==='bolt'){
+  ln('#ff773b',x,y,x-10*cos(b.a),y-10*YS*sin(b.a),2);spot(x,y,12,b.c,.69);ellipse(x,y,5,5,'#ef392b','#ffb653',1.4);ellipse(x,y,2.9,2.9,'#fff7aa');return
+ }
  if(['arrow','lance','snipe'].includes(b.kind)){
  let u=cos(b.a),w=sin(b.a)*YS,h=b.kind==='arrow'?18:29;
  ln(b.c,x-u*h,y-w*h,x,y,b.kind==='arrow'?2:3);
@@ -45,25 +84,27 @@ function drawMissile(b){
  for(let j=0;j<7;j++)oval(j===0?'#fffbd8':b.c,x-cos(b.a)*j*3,y-sin(b.a)*j*3*YS,6-j,6-j)
  }
 function renderWorld(menu){
- unit=(menu?2.28:1.66*zoom);VW=Math.ceil(W/unit);VH=Math.ceil(H/unit);
+ const arena=!!P?.arena;
+ unit=arena?min(W/946,H/643)*clamp(zoom,.88,1.09):menu?2.28:1.66*zoom;VW=Math.ceil(W/unit);VH=Math.ceil(H/unit);
  let scale=unit>1.28?2:1;
  if(VW!==scW||VH!==scH||scene.width!==VW*scale){scW=VW;scH=VH;scene.width=VW*scale;scene.height=VH*scale;v=scene.getContext('2d');v.scale(scale,scale);v.imageSmoothingEnabled=true}
  ox=round(camera.x-VW/2+shake*(Math.random()-.5));oy=round(camera.y*YS-VH*(menu?.51:.514)+shake*(Math.random()-.5));g=v;
- for(let j=floor(oy/TS);j<=floor((oy+VH)/TS);j++)for(let i=floor(ox/TS);i<=floor((ox+VW)/TS);i++)v.drawImage(terrain(i,j),i*TS-ox,j*TS-oy);
+ if(arena){ox=round(throne.x-VW/2+shake*(Math.random()-.5));oy=round(throne.y*YS-VH*.5+shake*(Math.random()-.5));drawCitadel()}
+ else for(let j=floor(oy/TS);j<=floor((oy+VH)/TS);j++)for(let i=floor(ox/TS);i<=floor((ox+VW)/TS);i++)v.drawImage(terrain(i,j),i*TS-ox,j*TS-oy);
  const visible=(o,m=75)=>sx(o.x)>-m&&sx(o.x)<VW+m&&sy(o.y)>-m&&sy(o.y)<VH+m+100;
  let list=[],lights=[],player=!menu&&P?playerPose():null;
- around(camera.x,camera.y,max(VW,VH/YS)*.57+260,o=>{if(visible(o)&&!(menu&&['smith','sage','sign','chest'].includes(o.k))&&!(P&&(o.k==='flower'&&P.plants.includes(o.id)||o.k==='relic'&&P.rune)))list.push(o)});
+ if(!arena)around(camera.x,camera.y,max(VW,VH/YS)*.57+260,o=>{if(visible(o)&&!(menu&&['smith','sage','sign','chest'].includes(o.k))&&!(P&&(o.k==='flower'&&P.plants.includes(o.id)||o.k==='relic'&&P.rune)))list.push(o)});
  if(!menu){for(let e of mobs)if(visible(e)&&e.health>0)list.push(e);list.push(...allies,P)}
  else{
  list.push({x:67,y:4,face:1,title:true,t:'hero'},{x:3,y:-25,face:1,title:true,t:'necro'},{x:133,y:-26,face:-1,title:true,t:'ranger'})
  }
- list.sort((a,b)=>a.y-b.y);
+ if(!arena)list.sort((a,b)=>a.y-b.y); // On the platform the wings must never hide the player.
  let now=P?P.elapsed:0;
  let dim=.013+(1-cos(now*.037))*.087;
  for(let o of list){
  let x=sx(o.x),y=sy(o.y);
  if(o.k==='tree'||o.k==='pillar'||o.k==='tent'||o.k==='arch')castShade(prop(o.k,o.b,o.i),x,y);
- if(!o.k)castShade(o===P?player.image:actor(o.t),x,y,o===P?player.flip:1);
+ if(!o.k&&o.t!=='lord')castShade(o===P?player.image:actor(o.t),x,y,o===P?player.flip:1);
  if(o.k==='tree'){
  ellipse(x+22,y-1,57,23,'#08172162');ellipse(x+11,y,32,12,'#08151a70');spot(x+14,y-4,53,'#0c1a25',.54)
  }else if(o.k==='tent')ellipse(x+5,y-2,70,17,'#0a1228a9');
@@ -76,6 +117,7 @@ function renderWorld(menu){
  for(let a=0;a<12;a++)box('#facd84ae',x+80*cos(a*PI/6)-1,y+29+52*sin(a*PI/6),3,3)}
  }
  if(!menu)for(let f of fields){
+ if(f.shape){drawSeal(f);continue}
  let x=sx(f.x),y=sy(f.y),r=f.r,c=f.c;
  if(f.kind==='trap'){r=39;drawSprite(icon('trap'),x,y+7,1,1,.65)}
  ellipse(x,y,r,r*YS,c+'25',c);
@@ -84,6 +126,7 @@ function renderWorld(menu){
  for(let j=0;j<14;j++){let a=tick+j*TAU/14;box(c,x+r*cos(a),y+r*YS*sin(a),2,2)}
  if(f.kind==='hazard'){box(bone,x-1,y-13,3,8);box(bone,x-1,y-3,3,3)}
  }
+ if(arena)rocWarning(mobs[0]);
  for(let o of list)if(o.wind>0){
  let n=1-o.wind/o.delay;
  if(o.kind==='charge'){
@@ -102,6 +145,7 @@ function renderWorld(menu){
  for(let o of list){
  let x=sx(o.x),y=sy(o.y),k=o.k;
  if(!k){
+ if(o.t==='lord'){drawRoc(o,x,y);continue}
  let hero=P===o||o.title;
  let f=o.walk?floor(o.walk)%4:0,act=hero?o.swing>0?o.swing>.14?3:o.swing>.07?1:2:0:o.swing>0?1:o.wind>0||o.guardBreak>0?3:0;
  if(hero){
@@ -141,6 +185,7 @@ function renderWorld(menu){
  if(o.elite)for(let d of [-1,1]){ln('#edb644',x,y-65,x+d*10,y-71,2);box('#ffe695',x+d*9,y-73,3,3)}
  if(o.slow>0){ellipse(x,y,16,6,'#75e5ff94');crystal(x-9,y,14,0);crystal(x+10,y+1,10,0)}
  if(o.boss)lights.push([x,y-36,70,'#fc377a',.22]);
+ }else if(o===stormGate){paintGate(x,y,lights)
  }else if(k==='sage'||k==='smith'){
  drawSprite(actor(k),x,y,k==='sage'?-1:1)
  }else if(k==='relic'){
@@ -207,7 +252,7 @@ function renderWorld(menu){
  v.globalAlpha=1
  }
  // Petals, snow, cinders and motes move at two depths over the terrain.
- let region=[0,1,2,3,4,3,2,0,4][biome(camera.x,camera.y)],rate=[7,31,52,-11,-39][region];
+ let region=arena?2:[0,1,2,3,4,3,2,0,4][biome(camera.x,camera.y)],rate=[7,31,52,-11,-39][region];
  let W0=VW+30,H0=VH+30;
  for(let i=0;i<(region===2?120:54);i++){
   let depth=i%2?.71:1.09,t=tick*depth;

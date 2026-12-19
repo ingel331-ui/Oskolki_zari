@@ -5,7 +5,7 @@ const camp={x:0,y:0,name:'Тихий стан'}, shrines=[
  {x:-1760,y:-630,name:'Янтарная роща',type:'warden',title:'Хранитель рощи',b:1},
  {x:1730,y:-825,name:'Лазурные скалы',type:'colossus',title:'Ледяной исполин',b:2},
  {x:525,y:1660,name:'Сумеречный дол',type:'queen',title:'Владычица сумерек',b:3},
- {x:0,y:-1910,name:'Чёрный престол',type:'lord',title:'Король без солнца',b:4}];
+ {x:0,y:-1910,name:'Врата грозы',type:'lord',title:'Громокрыл, царь гроз',b:4}];
 const ruin={x:-1430,y:1290,name:'Забытая часовня'},sites=[camp,...shrines,ruin],bridges=[-1250,-330,720,1580];
 function river(y){return 1010+sin(y*.004)*88+sin(y*.009)*16}
 function widthAt(y){return 72+sin(y*.011)*9+sin(y*.037)*4}
@@ -20,7 +20,7 @@ function biome(x,y){
  return 0
 }
 const names=['Мшистое редколесье',...shrines.map(o=>o.name)];
-function area(o){return dist(o,camp)<235?camp.name:dist(o,ruin)<170?ruin.name:names[biome(o.x,o.y)]}
+function area(o){return o.arena?'Небесная цитадель':dist(o,camp)<235?camp.name:dist(o,ruin)<170?ruin.name:names[biome(o.x,o.y)]}
 const roads=[];
 function road(...pts){
  for(let i=1;i<pts.length;i++){

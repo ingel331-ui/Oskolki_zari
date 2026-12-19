@@ -18,11 +18,12 @@ const scores=(()=>{
   if(!P)return 0;
   if(mode==='win')return 16;
   if(mode==='dead')return 17;
+  if(P.arena)return mobs[0]?.phase===3?21:15;
   if(dist(P,camp)<182){battle=-1;hold=0;return 1}
   let danger=-1;
   for(let e of mobs){
    if(!e.locked||e.health<=0||abs(e.x-P.x)>350||abs(e.y-P.y)>350||dist(e,P)>350)continue;
-   if(e.boss){danger=e.t==='lord'?15:14;break}
+   if(e.boss){danger=e.t==='lord'?15:e.hunt==null&&e.id>=0&&e.id<3?18+e.id:14;break}
    danger=biome(P.x,P.y)>=5?13:12
   }
   if(danger>=0){battle=danger;hold=time+4.2}
@@ -51,7 +52,7 @@ const scores=(()=>{
  function remember(deck,now){
   let t=score.tracks[deck.id],bar=(deck.bar+Math.max(0,now-deck.start)*32/t.duration)%32;
   // Alternate entrances to combat. Exploration resumes in the previous phrase.
-  let next=deck.id>=12&&deck.id<=15?4*(floor(bar/4)+1):round(bar);
+  let next=(deck.id>=12&&deck.id<=15||deck.id>=18)?4*(floor(bar/4)+1):round(bar);
   marks.set(deck.id,next%32)
  }
  function retire(d,now,fade){
@@ -63,8 +64,8 @@ const scores=(()=>{
   if(tails.length>2)tails.shift().node.disconnect()
  }
  function swap(id,manual=false){
-  let now=ac.currentTime,fade=!current ? 0 : manual ? .52 : id>=12 ? .88 : 1.65;
-  let bar=manual||id>=16?0:(marks.get(id)||0);
+  let now=ac.currentTime,fade=!current ? 0 : manual ? .52 : id===21 ? .38 : id>=12 ? .88 : 1.65;
+  let bar=manual||id===16||id===17||id===21?0:(marks.get(id)||0);
   retire(current,now,fade);
   let node=ac.createGain();node.connect(songBus);
   let start=now+.045;
@@ -169,20 +170,20 @@ function soundPanel(){
  if(soundError)center('Звук недоступен в этом браузере',W/2+30,y+173,17,'#ffb581');
  else center(t.title,W/2-20,y+173,23,sand,true,true,418);
  button(x+804,y+155,254,34,'По ходу игры',()=>scores.select(-1),automatic);
- for(let i=0;i<18;i++){
-  let info=score.tracks[i],l=x+36+floor(i/9)*529,j=y+212+(i%9)*42,active=i===now;
-  let over=hot(l,j,509,38,()=>scores.select(i),'Включить и повторять эту тему');
-  let c=section[i<2?0:i<12?1:i<16?2:3];
-  plate(l,j,509,37,active?'#1c3738':over?'#263042':i%2?'#111725':'#151f2c',active?mint:over?sand:'#33384a',4);
+ for(let i=0;i<score.tracks.length;i++){
+  let info=score.tracks[i],l=x+36+floor(i/11)*529,j=y+209+(i%11)*35,active=i===now;
+  let over=hot(l,j,509,32,()=>scores.select(i),'Включить и повторять эту тему');
+  let c=section[i<2?0:i<12?1:i<16||i>=18?2:3];
+  plate(l,j,509,32,active?'#1c3738':over?'#263042':i%2?'#111725':'#151f2c',active?mint:over?sand:'#33384a',4);
   if(active&&soundPrefs.bg&&!muted){
    for(let n=0;n<4;n++){
-    let h=11+6*sin((ac?.currentTime||0)*7+n*1.67);rect(l+11+n*5,j+19-h*.5,3,h,mint)
+    let h=10+5*sin((ac?.currentTime||0)*7+n*1.67);rect(l+11+n*5,j+16-h*.5,3,h,mint)
    }
-  }else center(String(i+1).padStart(2,'0'),l+21,j+19,14,c,false,true);
-  text(info.title,l+42,j+19,17,active?mint:cream,'left',true,true,true,223);
-  text(info.place,l+275,j+19,15,faint,'left',false,false,true,173);
+  }else center(String(i+1).padStart(2,'0'),l+21,j+16,14,c,false,true);
+  text(info.title,l+42,j+16,16,active?mint:cream,'left',true,true,true,223);
+  text(info.place,l+275,j+16,15,faint,'left',false,false,true,173);
   let seconds=round(info.duration);
-  text(floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'),l+492,j+19,14,c,'right')
+  text(floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'),l+492,j+16,14,c,'right')
  }
  button(x+36,y+604,238,43,muted?'Включить звук [V]':'Выключить звук [V]',toggleMusic);
  center('Выберите тему для повтора или включите смену по ходу игры.',W/2,y+626,16,faint,false,false,528);

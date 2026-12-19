@@ -146,6 +146,12 @@ function updatePowers(dt){
  }
  allies=allies.filter(s=>s.life>0);
  for(let f of fields){
+  if(f.shape){
+   if(f.owner.health<=0||!f.owner.locked){f.life=0;continue}
+   f.life-=dt;
+   if(f.life<=0)resolveSeal(f);
+   continue
+  }
   if(f.follow?.health>0){f.x=f.follow.x;f.y=f.follow.y}
   f.life-=dt;
   if(f.kind==='fault'){
@@ -174,11 +180,11 @@ function updatePowers(dt){
 }
 function projectileHit(b){
  if(b.enemy){
-  if(dist(b,P)<14){if(b.kind==='frost'&&P.inv<=0)P.web=1.4;damage(b.damage);b.life=0}
+  if(dist(b,P)<(b.kind==='bolt'?10:14)){if(b.kind==='frost'&&P.inv<=0)P.web=1.4;damage(b.damage);b.life=0}
   return
  }
  for(let e of mobs){
-  if(e.health<=0||abs(e.x-b.x)>32||dist(e,b)>(e.boss?27:16)||b.struck.includes(e))continue;
+  if(e.health<=0||e.airborne||abs(e.x-b.x)>32||dist(e,b)>(e.boss?27:16)||b.struck.includes(e))continue;
   b.struck.push(e);
   if(b.breaks)e.guardBreak=4;
   if(b.leech)recoverLife(5);

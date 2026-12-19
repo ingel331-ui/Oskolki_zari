@@ -1,10 +1,10 @@
 'use strict';
 // Generate the original valley first. That preserves every old encounter, chest and herb ID.
 const hunts=[
- {name:'Топи Эльна',x:-3490,y:855,t:'mireking',b:5,threat:4},
- {name:'Белый карст',x:3520,y:-1530,t:'boneking',b:6,threat:6},
- {name:'Южные утёсы',x:-1220,y:3150,t:'siren',b:7,threat:8},
- {name:'Пепельный венец',x:420,y:-3240,t:'forge',b:8,threat:10}
+ {name:'Топи Эльна',x:-3490,y:855,t:'mireking',b:5},
+ {name:'Белый карст',x:3520,y:-1530,t:'boneking',b:6},
+ {name:'Южные утёсы',x:-1220,y:3150,t:'siren',b:7},
+ {name:'Пепельный венец',x:420,y:-3240,t:'forge',b:8}
 ];
 function outer(x,y){
  let j=74*sin(x*.006+y*.003)+47*cos(x*.012-y*.007);
@@ -94,16 +94,31 @@ function expandWorld(){
  }
 }
 expandWorld();
+// The spawn point fixes an enemy's level even when it chases the hero.
+const storyLevels=[20,40,60,80];
+function wildLevel(x,y){
+ const d=hypot(x-camp.x,y-camp.y);
+ return min(79,1+floor(max(0,d-280)/93+max(0,d-1450)/158))
+}
+for(let h of hunts)h.threat=wildLevel(h.x,h.y)+4;
 function challenge(s){
- let b=biome(s.x,s.y);
- return s.hunt!=null?hunts[s.hunt].threat:s.boss?s.id===3?8:3:b>=5?hunts[b-5].threat:max(1,min(5,floor(hypot(s.x,s.y)/530)+1))
+ return s.hunt!=null?hunts[s.hunt].threat:s.boss?storyLevels[s.id]:wildLevel(s.sx??s.x,s.sy??s.y)
 }
 function monsterStats(s){
- let lv=challenge(s),scaling=max(0,P.level-lv-2),cy=P.cycle;
- let hp=(s.elite?1.77:1)*(1+.092*(lv-1)+.062*scaling+cy*.21);
- if(s.boss)hp=(s.hunt!=null?1.02:s.id===3?1.28:1.19)+.065*scaling+cy*.1;
- return {lv,maxHp:round(foes[s.t][1]*hp),strength:1.04+.054*(lv-1)+.035*scaling+.12*cy,
-  speed:min(1.37,1+.02*lv+.032*cy),trait:s.elite?['Взрыв','Панцирь','Стужа'][floor(s.id/7)%3]:''}
+ let lv=challenge(s),cy=P.cycle,base=foes[s.t];
+ if(s.boss){
+  const optional=s.hunt!=null;
+  const hp=optional?round(340*lv+4.9*lv*lv):base[1];
+  const hit=optional?5.15*lv+11:base[2];
+  return {lv,maxHp:round(hp*(1+.10*cy)),strength:hit/base[2]*(1+.08*cy),speed:1+lv*.003+cy*.014,trait:''}
+ }
+ const scale=1+(lv-1)*.135;
+ return {lv,maxHp:round(base[1]*scale*(s.elite?1.77:1)*(1+.16*cy)),strength:(1+.105*(lv-1))*(1+.095*cy),
+  speed:min(1.39,1+.0048*lv+.026*cy),trait:s.elite?['Взрыв','Панцирь','Стужа'][floor(s.id/7)%3]:''}
+}
+function rewardXP(e){
+ if(e.boss)return (e.hunt!=null?50:90)*e.lv;
+ return round(foes[e.t][5]*(e.elite?2:1)*(1+.285*(e.lv-1)))
 }
 function huntClear(e){
  let h=hunts[e.hunt];P.hunts.push(e.hunt);P.gold+=150;P.potions+=2;P.hp=hpMax();P.mp=mpMax();

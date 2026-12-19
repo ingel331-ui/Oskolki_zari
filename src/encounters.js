@@ -24,10 +24,100 @@ function reinforce(){
  }
 }
 reinforce();
+// Unique ground attacks. All ranges are in world coordinates, including the
+// inner safe circle and the half-width and half-length of a rectangular lane.
+const techniques={
+ warden:['Шипы рощи','#f2ac49'],colossus:['Ледяной разлом','#61dcff'],
+ queen:['Затмение','#df89ff'],mireking:['Трясина','#d4ec60'],
+ boneking:['Костяная клетка','#fff2bf'],siren:['Девятый вал','#6fefff'],
+ forge:['Клеймо кузнеца','#ff8640'],lord:['Небесные копья','#ff8662']
+};
+function bossPhase(e){return e.health<e.maxHp*.30?3:e.health<e.maxHp*.65?2:1}
+function sealStrike(e,o,kind,r,at,damage,opts={}){
+ const c=techniques[e.t][1];
+ fields.push({kind:'hazard',shape:kind,x:o.x,y:o.y,r,owner:e,c,life:at,total:at,show:Math.min(1.05,at),dmg:damage,pulse:0,...opts})
+}
+function struckBy(f,p){
+ if(f.shape==='lane'){
+  const dx=p.x-f.x,dy=p.y-f.y,u=cos(f.angle),v=sin(f.angle);
+  return abs(dx*u+dy*v)<=f.length&&abs(dy*u-dx*v)<=f.r
+ }
+ const d=dist(f,p);
+ return d<f.r&&d>=(f.inner||0)
+}
+function resolveSeal(f){
+ if(f.shape==='lane'){
+  for(let i=-4;i<=4;i++){
+   const o={x:f.x+i*.23*f.length*cos(f.angle),y:f.y+i*.23*f.length*sin(f.angle)};
+   blast(o,f.c,4);effect('wave',o.x,o.y,f.c,.24,0,f.r)
+  }
+ }else{
+  effect('wave',f.x,f.y,f.c,.34,0,f.r);
+  if(f.inner)effect('wave',f.x,f.y,f.c,.34,0,f.inner);
+  for(let i=0;i<12;i++)blast({x:f.x+.87*f.r*cos(i*PI/6),y:f.y+.87*f.r*sin(i*PI/6)},f.c,2)
+ }
+ if(P.inv<=0&&struckBy(f,P)){
+  if(f.slow)P.web=max(P.web,f.slow);
+  damage(f.dmg)
+ }
+ if(!f.quiet){tone(180,39,.29,.06,'triangle');shake=max(shake,2)}
+}
+function signature(e,hit){
+ let a=angle(e,P),phase=e.phase,dir=e.signs++%2?1:-1,pace=1-.065*(phase-1);
+ const offset=(p,n,u)=>({x:p.x+n*cos(u),y:p.y+n*sin(u)});
+ const disc=(o,r,t,k=1,opts={})=>sealStrike(e,o,'disc',r,t*pace,k*hit,opts);
+ const ring=(o,inner,r,t,k=1,opts={})=>disc(o,r,t,k,{inner,...opts});
+ const lane=(o,u,r,len,t,k=1,opts={})=>sealStrike(e,o,'lane',r,t*pace,k*hit,{angle:u,length:len,...opts});
+ const mid={x:(P.x+e.x)/2,y:(P.y+e.y)/2};
+ switch(e.t){
+  case 'warden':
+   // Cross the first thorn trail, then sidestep the second one.
+   lane(P,a,31,170,.95,.96);
+   lane(P,a+PI/2,30,155,1.69,1.04);
+   if(phase===3)disc(P,58,2.38,.87);
+   break;
+  case 'colossus':
+   lane(mid,a,40,213,1.04,1.04,{slow:.65});
+   for(let d of [-1,1])lane(offset(mid,82*d,a+PI/2),a,36,203,1.88,.94,{slow:.68,quiet:d<0});
+   if(phase===3)lane(P,a+PI/2,37,184,2.6,1);
+   break;
+  case 'queen':
+   // A safe centre, followed by a marked detonation in that centre.
+   ring(P,58,154,1.09,.98);
+   disc(P,74,1.98,1.08);
+   if(phase===3)ring(P,96,175,2.86,.92);
+   break;
+  case 'mireking':
+   for(let i=0;i<5;i++)disc(offset(P,88,a+i*TAU/5),38,1.01+i*.16,.72,{slow:.75,quiet:i%2===1});
+   disc(P,61,2.11,1.1,{slow:.83});
+   if(phase===3)ring(P,72,133,2.96,.8);
+   break;
+  case 'boneking':
+   lane(P,a+.72*dir,26,163,.97,.96);
+   lane(P,a-.72*dir,26,163,1.47,.96);
+   ring(P,51,132,2.37,.99);
+   break;
+  case 'siren':
+   for(let i=0;i<3;i++)lane(offset(P,(i-1)*70*dir,a),a+PI/2,32,182,.92+i*.55,.94);
+   if(phase===3)lane(P,a,34,200,2.64,.86);
+   break;
+  case 'forge':
+   disc(P,62,.96,1.14);ring(P,62,142,1.83,1.06);
+   if(phase>=2)lane(P,a+dir*.8,35,178,2.62,1.01);
+   break
+ }
+ tone(210,560,.26,.039,'triangle');blast(e,techniques[e.t][1],11);
+ e.channel=1.07*pace;e.chant=phase===3?2.82:2.18;
+ e.techCD=[0,6.3,5.42,4.67][phase];e.cd=max(.37,e.cd);e.walk=0
+}
+function combatBoss(){
+ return mobs.find(e=>e.boss&&e.health>0&&(P.arena||e.locked&&dist(e,P)<425))
+}
+
 function enemyAt(s){
  const stats=monsterStats(s),maxHp=stats.maxHp;
  return {...s,...stats,sx:s.x,sy:s.y,health:maxHp,maxHp,cd:.47+.11*(s.id%4),wind:0,hurt:0,slow:0,face:1,walk:0,serial:0,locked:false,
-  hex:0,guardBreak:0,charge:0,heal:1.6,rage:false,kind:'',shift:0,shout:0,curse:0}
+  hex:0,guardBreak:0,charge:0,heal:1.6,rage:false,kind:'',shift:0,shout:0,curse:0,...(s.boss?{techCD:1.45,phase:1,signs:0,channel:0,chant:0}:{})}
 }
 function guarding(e){return e.t==='guard'&&e.guardBreak<=0&&!e.wind&&!e.slow}
 function hazard(x,y,r,t,d){placeField('hazard',x,y,r,t,1,d,'#ff5e41')}
@@ -38,7 +128,12 @@ function aggro(e){
 }
 function enemyUpdate(e,dt){
  if(e.health<=0)return;
+ if(e.t==='lord'){updateRoc(e,dt);return}
  let d=hypot(P.x-e.x,P.y-e.y);
+ if(e.boss&&e.locked&&(d>425||dist(P,camp)<174||hypot(e.sx-e.x,e.sy-e.y)>330)){
+  e.techCD=1.3;e.channel=e.chant=0;
+  fields=fields.filter(f=>f.owner!==e)
+ }
  if(d>500){
   if(e.locked||e.wind||e.walk||e.charge){e.locked=false;e.x=e.sx;e.y=e.sy;e.wind=e.walk=e.charge=e.hex=e.slow=0}
   return
@@ -56,7 +151,14 @@ function enemyUpdate(e,dt){
  if(!e.locked)aggro(e);
  e.face=cos(a)<0?-1:1;
  let hit=f[2]*e.strength*(e.elite?1.32:1)*(angry?1.12:1);
- e.cd=max(0,e.cd-dt*e.speed*(e.elite?1.3:1));
+ if(e.boss){
+  const phase=bossPhase(e);
+  if(phase>e.phase){e.phase=phase;e.techCD=min(e.techCD,1.1);blast(e,techniques[e.t][1],17);num(e,'Фаза '+phase,'#ffd58a')}
+  e.chant=max(0,e.chant-dt);e.techCD-=dt;
+  if(e.channel>0){e.channel-=dt;return}
+  if(e.techCD<=0&&e.wind<=0&&d<312){signature(e,hit);return}
+ }
+ e.cd=max(0,e.cd-dt*e.speed*(e.elite?1.3:e.boss?1.14+.065*e.phase:1));
  if(e.elite&&(e.heal-=dt)<0){
   e.heal=5.7;e.shout=1.2;effect('wave',e.x,e.y,'#ffb43b',.55,0,122);
   for(let q of nearEnemies(e,122))q.shout=1.9
@@ -74,7 +176,7 @@ function enemyUpdate(e,dt){
   return
  }
  if(e.wind>0){
-  e.wind-=dt;if(e.wind>0)return;
+  e.wind=max(0,e.wind-dt);if(e.wind>0)return;
   let b=e.attack;
   switch(e.kind){
    case 'storm':
@@ -88,7 +190,7 @@ function enemyUpdate(e,dt){
    case 'heal':{
     const ally=nearEnemies(e,162).filter(o=>o!==e&&!o.boss&&o.health<o.maxHp).sort((u,v)=>u.health/u.maxHp-v.health/v.maxHp)[0];
     if(ally){
-     ally.health=min(ally.maxHp,ally.health+31);
+     ally.health=min(ally.maxHp,ally.health+round(31+e.lv*2.1));
      effect('drain',e.x,e.y,'#62ff81',.46,angle(e,ally),dist(ally,e));blast(ally,'#6bff92');num(ally,'Лечение','#95ff9b')
     }else shot(e,b,172,hit,true,'#b5ff68',1.85);break
    }
@@ -104,10 +206,9 @@ function enemyUpdate(e,dt){
      if(phase===2)for(let j=0;j<6;j++)hazard(P.x+86*cos(TAU*j/6),P.y+86*sin(TAU*j/6),41,.92,hit*.8);
      if(phase===3)for(let j=-2;j<=2;j++)hazard(P.x+j*55,P.y,38,1+j*.12,hit);
     }
-    let n=[10,14,11,14][phase]+(angry?4:0);
-    for(let i=0;i<n;i++)shot(e,b+i*TAU/n,[158,101,119,141][phase]+(angry?18:0),hit*.78,true,['#ff7c29','#70ceff','#b585ff','#fc4d79'][phase],2.65);
-    if(e.id===3&&angry)for(let i=0;i<n;i++)shot(e,b+(i+.5)*TAU/n,83,hit*.62,true,'#ffb34e',3.25);
-    if(e.id===1||e.id===3)hazard(P.x,P.y,56,1.1,hit);
+    let n=[12,16,13,16][phase]+(angry?4:0);
+    for(let i=0;i<n;i++)shot(e,b+i*TAU/n,[171,116,132,159][phase]+(angry?19:0),hit*.78,true,['#ff7c29','#70ceff','#b585ff','#fc4d79'][phase],2.65);
+    if(e.id===1)hazard(P.x,P.y,56,1.1,hit);
     effect('wave',e.x,e.y,'#ff507b',.34,0,76);tone(195,61,.35);break
    }
    case 'shot':{
@@ -131,7 +232,7 @@ function enemyUpdate(e,dt){
    if(!solid(e,x,y)){blast(e,'#b6e8ff',6);e.x=x;e.y=y;blast(e,'#b6e8ff',6)}
   }
   e.kind=special?'ring':e.t==='seer'?'storm':e.t==='revenant'?'frost':e.t==='ram'?'charge':e.t==='shaman'?'heal':e.t==='bomber'?'bomb':e.t==='spider'?'web':f[4]>100?'shot':'hit';
-  e.wind=e.delay=e.boss?(angry?.48:.63):e.kind==='charge'?.64:e.kind==='shot'?.48:e.kind==='heal'?.55:.4;
+  e.wind=e.delay=e.boss?(angry?.44:.57):e.kind==='charge'?.64:e.kind==='shot'?.48:e.kind==='heal'?.55:.4;
   e.attack=a;e.serial++;e.walk=0;
   e.aoe=e.boss?[50,69,42,59][e.hunt??e.id]:e.kind==='web'?39:e.t==='guard'?37:28;
   if(e.t==='fang'){e.tx=P.x;e.ty=P.y;e.aoe=35;return}

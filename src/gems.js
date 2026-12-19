@@ -67,7 +67,7 @@ function polishStone(i){
 }
 function stoneName(i){return i<18?professions[floor(i/6)].skills[i%6][1]:runestones[i-18][0]}
 function stoneRoll(e){
- const luck=min(.26,(e.lv||1)*.01+P.cycle*.019+(e.elite?.055:0)),r=Math.random();
+ const luck=min(.26,(e.lv||1)*.0028+P.cycle*.019+(e.elite?.055:0)),r=Math.random();
  if(r<.009+luck*.13)return 4;
  if(r<.062+luck*.5)return 3;
  if(r<.23+luck)return 2;
@@ -79,7 +79,7 @@ function gemReward(e){
  let extra=[4,5].map(i=>P.job*6+i).filter(i=>P.grades[i]<0);
  let idx=P.gemCount===0?4+18:extra.length&&(P.gemCount===1||P.gemCount===5||e.boss)?extra[0]:
   Math.random()<.54?18+floor(Math.random()*8):P.job*6+floor(Math.random()*6);
- let quality=max(P.gemCount<=1?1:0,stoneRoll(e),e.boss?e.hunt!=null?3:2:e.elite?1:0);
+ let quality=max(P.gemCount<=1?1:0,stoneRoll(e),e.boss?e.t==='lord'?4:e.hunt!=null||e.id===2?3:2:e.elite?1:0);
  P.gemCount++;P.pity=0;
  let previous=P.grades[idx],dust=(previous>=0?[1,2,4,8,16][min(quality,previous)]:0)+(talent(1,2)?1:0);
  P.grades[idx]=max(quality,previous);P.dust+=dust;
