@@ -11,6 +11,7 @@ function river(y){return 1010+sin(y*.004)*88+sin(y*.009)*16}
 function widthAt(y){return 72+sin(y*.011)*9+sin(y*.037)*4}
 function water(x,y){return abs(x-river(y))<widthAt(y)&&!bridges.some(v=>abs(y-v)<42)}
 function biome(x,y){
+ if(WX>4200&&(abs(x)>4200||abs(y)>3800))return abs(x)*3800>abs(y)*4200?(x<0?9:10):(y<0?12:11);
  if(WX>2420){let k=outer(x,y);if(k>0)return k}
  let j=sin(.007*y)*63+sin(.009*x)*45;
  if(y< -1230+j&&abs(x)<-y*.57+j)return 4;

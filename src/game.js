@@ -13,13 +13,13 @@ const foes={
 function ring(){[392,494,587,784].forEach((n,i)=>tone(n,n,1,.06,'sine',i*.09))}
 function notifyHero(s){notice=s;nt=3.25}
 function fresh(job=0){
- return {v:4,...newJournal(),job,loadout:[0,1,0,1,0,1],x:8,y:37,hp:professions[job].hp,mp:professions[job].mp,level:1,xp:0,gold:0,potions:3,points:0,force:0,mind:0,vital:0,blade:0,armor:0,seals:[],kills:[],opened:[],plants:[],rune:0,talk:false,won:false,elapsed:0}
+ return {v:4,...newJournal(),visited:[],posts:[],completed:[],history:[],tracked:0,job,loadout:[0,1,0,1,0,1],x:8,y:37,hp:professions[job].hp,mp:professions[job].mp,level:1,xp:0,gold:0,potions:3,points:0,force:0,mind:0,vital:0,blade:0,armor:0,seals:[],kills:[],opened:[],plants:[],rune:0,talk:false,won:false,elapsed:0}
 }
 function recover(o){
  let n=fresh();
  if(!o||![1,2,4].includes(o.v)||!Array.isArray(o.seals))throw Error('bad format');
  for(let k in n){
- if(['grades','links','talents'].includes(k)||k==='v'||k==='job'||k==='loadout')continue;
+ if(['grades','links','talents','mastery'].includes(k)||k==='v'||k==='job'||k==='loadout')continue;
  if(typeof n[k]==='number'&&Number.isFinite(o[k]))n[k]=clamp(o[k],k==='x'?-WX:k==='y'?-WY:0,k==='x'?WX:k==='y'?WY:1e6);
  if(typeof n[k]==='boolean')n[k]=o[k]===true;
  if(Array.isArray(n[k])&&Array.isArray(o[k]))n[k]=[...new Set(o[k].filter(id=>Number.isInteger(id)&&id>=0&&id<(k==='seals'?3:k==='hunts'?4:5000)))]
@@ -29,6 +29,8 @@ function recover(o){
   if(![0,1,2].includes(o.job)||!Array.isArray(o.loadout)||o.loadout.length!==6||!o.loadout.every((v,i)=>Number.isInteger(v)&&v>=0&&v<6&&n.grades[floor(i/2)*6+v]>=0&&v!==o.loadout[i^1]))throw Error('class');
   n.job=o.job;n.loadout=o.loadout.slice()
  }
+ for(let [key,end] of [['visited',monuments.length],['posts',posts.length],['completed',quests.length],['history',seeds.length]])n[key]=n[key].filter(id=>id<end);
+ if(!Number.isInteger(n.tracked)||n.tracked>quests.length||n.completed.includes(n.tracked-1))n.tracked=0;
  n.armor=min(4,floor(n.armor));n.blade=min(4,floor(n.blade));
  if(water(n.x,n.y))Object.assign(n,{x:0,y:30});n.level=max(1,floor(n.level));return n
 }
@@ -42,16 +44,20 @@ function save(){
 }
 const hpMax=()=>kit().hp+(P.level-1)*9+P.vital*22,mpMax=()=>kit().mp+P.mind*14+(P.rune===2?20:0);
 const power=()=>kit().base+P.force*5+P.blade*6+(talent(2,1)?14:0)+(P.level-1)*2,magic=()=>32+P.mind*9+(P.level-1)*3;
-const limit=()=>60+35*(P.level-1);
+function nextLevelCost(level){
+ const n=level-1;
+ return 60+36*n+round(.78*n*n)+max(0,level-99)**2*37
+}
+const limit=()=>nextLevelCost(P.level);
 function grant(xp){
  P.xp+=xp;
- while(P.xp>=limit()){P.xp-=limit();P.level++;P.points++;P.hp=hpMax();P.mp=mpMax();notifyHero('Уровень '+P.level+([2,5,8].includes(P.level)?'  •  Новый талант [T]':'  •  Улучшите героя [I]'));blast(P,'#ffdf83',30);ring()}
+ while(P.xp>=limit()){P.xp-=limit();P.level++;P.points++;P.hp=hpMax();P.mp=mpMax();notifyHero('Уровень '+P.level+([...unlocks,...masteryLevels].includes(P.level)?'  •  Новый талант [T]':'  •  Улучшите героя [I]'));blast(P,'#ffdf83',30);ring()}
  saveDelay=.45
 }
 function alive(s){if(s.hunt!=null)return !P.hunts.includes(s.hunt);return s.boss?s.id===3?false:!P.seals.includes(s.id):!P.kills.includes(s.id)}
 function respawn(){
  mobs=seeds.filter(alive).map(enemyAt);gemFX=[];recentGem=[];
- resetPowers();bullets=[];fx=[];drops=[];floaters=[]
+ resetPowers();bullets=[];fx=[];drops=[];floaters=[];refreshQuests()
 }
 function transition(m){
  mode=m;mouse.down=mouse.right=false;keys={};target=null;route=null;
@@ -60,16 +66,16 @@ function transition(m){
 function start(obj){
  P=Object.assign(recover(obj),{arena:false,flask:0,swing:0,step:0,dx:0,dy:0,face:1,heading:4,attackDir:4,a:0,walk:0,combo:0,last:0,cd:0,fire:0,ice:0,dash:0,inv:0,hurt:0});
  P.hp=clamp(P.hp,1,hpMax());P.mp=clamp(P.mp,0,mpMax());camera={x:P.x,y:P.y};mark=null;time=0;shake=blood=nt=0;zone=area(P);zt=2.4;
- respawn();transition('play');save()
+ respawn();selectQuest();transition('play');save()
 }
 function backTitle(){save();transition('title');camera={x:-34,y:-129};P=null}
 function writable(){
  if(P.arena)return [];
- return points.filter(o=>!(o.k==='chest'&&P.opened.includes(o.id)||o.k==='relic'&&P.rune!==0||o.k==='flower'&&P.plants.includes(o.id)))
+ return points.filter(o=>!(o.k==='quest'&&P.visited.includes(o.id)||o.k==='chest'&&P.opened.includes(o.id)||o.k==='relic'&&P.rune!==0||o.k==='flower'&&P.plants.includes(o.id)))
 }
 function nearby(){
  let best=null,d=61;
- for(let o of writable()){let a=dist(P,o);if(a<d){d=a;best=o}}
+ for(let o of writable()){if(abs(P.x-o.x)>d)continue;let a=dist(P,o);if(a<d){d=a;best=o}}
  return best
 }
 function use(o=nearby()){
@@ -79,23 +85,32 @@ function use(o=nearby()){
  if(o.k==='sage'){
  P.talk=true;if(P.rune===1){P.rune=2;P.mp=mpMax();P.gold+=65;grant(60);ring();transition('gift')}else transition('sage')
  }else if(o.k==='smith')transition('shop');
- else if(o.k==='fire'){rest();transition('camp')}
+ else if(o.k==='quest'){
+  if(P.visited.includes(o.id))return;
+  if(o.id===28&&questState[19].current?.kind!=='visited'){
+   notifyHero('Огонь запечатан  ·  Завершите цели задания «Последний маяк» [F]');return
+  }
+  P.visited.push(o.id);blast(o,'#fddd74',21);ring();notifyHero('Запись в журнале  ·  '+quests.find(q=>q.goals.some(g=>g.objects.includes(o))).name)
+ }else if(o.k==='fire'){
+  if(o.post!=null&&!P.posts.includes(o.post)){P.posts.push(o.post);blast(o,'#6becd1',22)}
+  rest();transition('camp')
+ }
  else if(o.k==='altar'){
  if(o.hunt!=null){if(P.hunts.includes(o.hunt)){rest();transition('camp')}else notifyHero('Победите цель охоты')}
  else if(P.seals.includes(o.id)){rest();transition('camp')}
  else if(o.id===3)transition('gate');
  else notifyHero('Победите стража святилища')
  }else if(o.k==='chest'){
- P.opened.push(o.id);let n=o.id===0?24:28+(o.id*37)%43;P.gold+=n;P.potions++;grant(12);notifyHero('Сундук  •  +'+n+' монет, +1 зелье');blast(o,'#ffbf49',19);ring()
- }else if(o.k==='flower'){P.plants.push(o.id);P.potions++;notifyHero('Златоцвет  •  +1 зелье');tone(570,890,.3)}
+ if(P.opened.includes(o.id))return;P.opened.push(o.id);let n=o.id===0?24:28+(o.id*37)%43;P.gold+=n;P.potions++;grant(12);notifyHero('Сундук  •  +'+n+' монет, +1 зелье');blast(o,'#ffbf49',19);ring()
+ }else if(o.k==='flower'){if(P.plants.includes(o.id))return;P.plants.push(o.id);P.potions++;notifyHero('Златоцвет  •  +1 зелье');tone(570,890,.3)}
  else if(o.k==='relic'){P.rune=1;notifyHero('Лунная руна  •  Вернитесь к Мире');ring();mark={...camp}}
- save()
+ refreshQuests();save()
 }
 function rest(){P.flask=0;P.hp=hpMax();P.mp=mpMax();P.potions=max(P.potions,3);ring();save()}
 function travel(site){
  const h=hunts.indexOf(site);
- if(site!==camp&&!(h>=0?P.hunts.includes(h):P.seals.includes(shrines.indexOf(site))))return;
- P.x=site.x;P.y=site.y+(h>=0?-5:22);P.step=0;P.inv=1.5;camera={x:P.x,y:P.y};bullets=[];fx=[];resetPowers();mark=null;transition('play');rest()
+ if(site!==camp&&!(posts.includes(site)?P.posts.includes(site.post):h>=0?P.hunts.includes(h):P.seals.includes(shrines.indexOf(site))))return;
+ P.x=site.x;P.y=site.y+(h>=0?-5:22);P.step=0;P.inv=1.5;camera={x:P.x,y:P.y};bullets=[];fx=[];resetPowers();mark=null;refreshQuests();transition('play');rest()
 }
 function revive(){
  if(P.arena){leaveCitadel();notifyHero('Вы вернулись к Вратам грозы');return}
@@ -116,7 +131,7 @@ function move(o,dx,dy){
 function effect(k,x,y,c,ttl,a=0,r=0,vx=0,vy=0){fx.push({k,x,y,c,life:ttl,ttl,a,r,vx,vy})}
 function blast(o,c,n=9){for(let j=0;j<n;j++){let a=Math.random()*TAU,r=25+Math.random()*85;effect('dust',o.x,o.y-24,c,.23+Math.random()*.44,a,1+Math.random()*2,cos(a)*r,sin(a)*r-39)}}
 function num(o,v,c){floaters.push({x:o.x+Math.random()*14-7,y:o.y-(o.boss?104:53),s:String(v),c,life:.82})}
-function hurt(e,d,stun=0){
+function hurt(e,d,stun=0,critChance=0){
  if(e.health<=0||e.airborne)return;
  aggro(e);
  if(guarding(e)&&!stun){d*=.48;if(e.hurt<=0)num({...e,y:e.y-22},'Блок','#a8daff')}
@@ -124,7 +139,7 @@ function hurt(e,d,stun=0){
  if(e.t==='lord'&&e.stage==='rest'&&e.serial>0)d*=1.18;
  if(e.trait==='Панцирь'&&!e.guardBreak&&e.health>e.maxHp*.55)d*=.68;
  if(talent(2,0)&&e.health<e.maxHp*.35)d*=1.4;
- let crit=Math.random()<(talent(0,0)?.23:.12);
+ let crit=Math.random()<(talent(0,0)?.23:.12)+critChance;
  d=round(d*(crit?1.65:1));e.health-=d;e.hurt=.14;e.slow=max(e.slow,e.t==='lord'?0:e.boss?min(.17,stun*.22):stun);
  num(e,d+(crit?'!':''),crit?'#ffcd58':'#fff4db');blast(e,stun?'#a8faff':'#ffae5a',crit?12:6);
  if(e.health>0)return;
@@ -142,20 +157,20 @@ function hurt(e,d,stun=0){
  if(P.seals.length===3){mark={...shrines[3]};notifyHero('Три осколка собраны  •  Врата грозы открыты')}}
  else {P.won=true;mark=null;transition('win')}
  }else {P.kills.push(e.id);let val=(6+(e.id*41)%9)*(e.elite?3:1);P.gold+=val;num({...e,y:e.y+36},'+'+val,'#ffcf65');if(e.id%5===0)drops.push({x:e.x,y:e.y,life:55})}
- if(target===e){target=null;mouse.down=false}save()
+ if(target===e){target=null;mouse.down=false}refreshQuests();save()
 }
 function damage(v){
  if(P.inv>0||mode!=='play')return;
- let n=max(1,round(v*(talent(0,1)?.87:1)*(1-P.armor*.1)*(P.shield>0?.30:1)));let ward=min(P.barrier||0,n);P.barrier-=ward;n-=ward;P.hp=max(0,P.hp-n);P.inv=.39;P.hurt=.2;blood=.32;shake=3;
+ let n=max(1,round(v*(talent(0,1)?.87:1)*(1-P.armor*.1)*(P.shield>0?(P.guardRune.perks.includes(100)?.15:.30):1)));let ward=min(P.barrier||0,n);P.barrier-=ward;n-=ward;P.hp=max(0,P.hp-n);P.inv=.39;P.hurt=.2;blood=.32;shake=3;
  tone(128,37,.2,.085,'triangle');blast(P,'#fa5346');num(P,'−'+n,'#ff7e68');
- if(P.shield>0&&P.hp>0){effect('wave',P.x,P.y,'#ffda67',.27,0,92);for(let e of nearEnemies(P,92))gemHit(e,power()*.73*P.guardRune.scale,0,P.guardRune)}
+ if(P.shield>0&&P.hp>0){const r=P.guardRune.perks.includes(40)?129:92;effect('wave',P.x,P.y,'#ffda67',.27,0,r);for(let e of nearEnemies(P,r))gemHit(e,power()*.73*P.guardRune.scale,0,P.guardRune)}
  if(P.hp<=0){transition('dead');tone(240,40,1,.08)}
 }
 function angle(a,b){return atan2(b.y-a.y,b.x-a.x)}
 function diff(a,b){return abs(atan2(sin(a-b),cos(a-b)))}
 function aim(){
  let m=worldMouse(),best=90,e=null;
- for(let q of mobs){if(q.health<=0||dist(P,q)>383)continue;
+ for(let q of mobs){if(q.health<=0||abs(q.x-P.x)>383||abs(q.y-P.y)>383||dist(P,q)>383)continue;
  let d=hypot(m.x-q.x,m.y-q.y+(q.boss?52:26));if(d<best){best=d;e=q}}
  return angle(P,e||m)
 }
@@ -164,12 +179,17 @@ function strike(a){
  aimHero(a);
  if(P.job!==0){longStrike(a);return}
  P.combo=(time-P.last<.79?P.combo%3+1:1);P.last=time;let heavy=P.combo===3;
- P.cd=heavy?.47:.307;P.swing=.22;
+ P.cd=(heavy?.47:.307)/(trained(30)?1.12:1);P.swing=.22;
  let reach=heavy?78:65;
+ if(heavy){
+  weaponCombo();
+  if(trained(40))effect('wave',P.x,P.y,'#88f9eb',.28,0,reach);
+  if(trained(100))for(let i=-1;i<=1;i++)projectile(P,a+i*.34,289,power()*.64,'#ffb451',1,'hammer',{pierce:true,weapon:true})
+ }
  effect('slash',P.x,P.y,'#b6fff1',.23,a,reach);
  tone(heavy?340:540,70,.14,.05,'triangle');
- for(let e of mobs)if(e.health>0&&dist(e,P)<reach+(e.boss?11:0)&&(dist(e,P)<24||diff(angle(P,e),a)<(heavy?1.68:1.23))){
- hurt(e,power()*(heavy?1.5:1));shake=heavy?2.3:.9;tone(800,250,.09,.028,'square')
+ for(let e of mobs)if(e.health>0&&dist(e,P)<reach+(e.boss?11:0)&&(heavy&&trained(40)||dist(e,P)<24||diff(angle(P,e),a)<(heavy?1.68:1.23))){
+ weaponHit(e,power()*(heavy?1.5:1));shake=heavy?2.3:.9;tone(800,250,.09,.028,'square')
  }
 }
 function shot(o,a,speed,damage,enemy,c,life=1.5,kind='orb'){bullets.push({x:o.x,y:o.y,a,speed,damage,enemy,c,life,kind})}
@@ -180,6 +200,11 @@ function dash(){
  if(P.dash>0)return;
  let m=motion(),a=m.x||m.y?atan2(m.y,m.x):aim();
  P.step=.175;P.dash=talent(1,1)?1.02:1.45;P.inv=talent(1,1)?.56:.33;P.dx=cos(a);P.dy=sin(a);turnHero(P.dx,P.dy);
+ if(trained(80)){
+  if(P.job===0){effect('wave',P.x,P.y,'#ffc78b',.25,0,88);for(let e of nearEnemies(P,88))if(!e.airborne&&e.t!=='lord')e.slow=max(e.slow,e.boss?.14:.72)}
+  if(P.job===1)boostMana(12);
+  if(P.job===2)P.dashHaste=2
+ }
  target=route=null;tone(300,55,.19,.04,'triangle')
 }
 function potion(){
@@ -248,7 +273,7 @@ function walkTo(o,click=false){
  }
  return true
 }
-function advance(x,y){let v=kit().speed*(P.web>0?.52:1)*stepDt/(hypot(x,y)||1);move(P,x*v,y*v);turnHero(x,y);P.walk+=stepDt*10}
+function advance(x,y){let v=kit().speed*(1+max(P.dashHaste>0?.2:0,P.windTime>0?P.windBuff/100:0))*(P.web>0?.52:1)*stepDt/(hypot(x,y)||1);move(P,x*v,y*v);turnHero(x,y);P.walk+=stepDt*10}
 let stepDt=0;
 function playerUpdate(dt){
  stepDt=dt;
@@ -266,7 +291,7 @@ function playerUpdate(dt){
  if(keys.KeyJ||keys.ShiftLeft&&mouse.down||mouse.down&&(m.x||m.y))strike(aim());
  if(mouse.right||keys.KeyK)cast();
  if(mouse.down&&!target&&!(m.x||m.y)&&!keys.ShiftLeft){let c=worldMouse();if(hypot(c.x-P.x,c.y-P.y)>25){if(!route||dist(route,c)>17)route=c;}else {strike(aim());route=null}}
- if(mark&&dist(P,mark)<58)mark=null
+ if(mark&&dist(P,mark)<58){mark=null;questTarget=nextObjective(P.tracked-1)}
 }
 function update(dt){
  time+=dt;P.elapsed+=dt;tick+=dt;nt=max(0,nt-dt);zt=max(0,zt-dt);blood=max(0,blood-dt);shake=max(0,shake-16*dt);
@@ -290,10 +315,12 @@ function update(dt){
 function pointClick(){
  let m=worldMouse(),q=null,best=40;
  for(let e of mobs){
+ if(abs(e.x-m.x)>74)continue;
  let dy=(e.y-m.y)*YS,d=hypot(m.x-e.x,dy-clamp(dy,e.boss?34:16,e.t==='lord'?99:e.boss?60:31))-(e.t==='lord'?28:e.boss?10:0);
  if(d<best&&e.health>0){q=e;best=d}}
  if(!q)for(let o of writable()){
- let dy=(o.y-m.y)*YS,d=hypot(m.x-o.x,dy-(o===stormGate?clamp(dy,0,90):o.k==='sage'||o.k==='smith'?clamp(dy,14,51):o.k==='altar'?clamp(dy,12,31):6));
+ if(abs(o.x-m.x)>28)continue;
+ let dy=(o.y-m.y)*YS,d=hypot(m.x-o.x,dy-(o===stormGate?clamp(dy,0,90):o.k==='sage'||o.k==='smith'?clamp(dy,14,51):o.k==='quest'?clamp(dy,0,65):o.k==='altar'?clamp(dy,12,31):6));
  if(d<min(best,26)){q=o;best=d}}
  return q
 }

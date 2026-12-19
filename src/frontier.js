@@ -98,7 +98,7 @@ expandWorld();
 const storyLevels=[20,40,60,80];
 function wildLevel(x,y){
  const d=hypot(x-camp.x,y-camp.y);
- return min(79,1+floor(max(0,d-280)/93+max(0,d-1450)/158))
+ return min(100,1+floor(max(0,d-280)/93+clamp(d-1450,0,2150)/158+max(0,d-4800)/700))
 }
 for(let h of hunts)h.threat=wildLevel(h.x,h.y)+4;
 function challenge(s){
@@ -118,7 +118,9 @@ function monsterStats(s){
 }
 function rewardXP(e){
  if(e.boss)return (e.hunt!=null?50:90)*e.lv;
- return round(foes[e.t][5]*(e.elite?2:1)*(1+.285*(e.lv-1)))
+ const difference=max(0,P.level-e.lv-10);
+ const factor=max(.2,1-difference*.042);
+ return round(foes[e.t][5]*(e.elite?2:1)*(1+.20*(e.lv-1))*factor)
 }
 function huntClear(e){
  let h=hunts[e.hunt];P.hunts.push(e.hunt);P.gold+=150;P.potions+=2;P.hp=hpMax();P.mp=mpMax();
@@ -127,17 +129,18 @@ function huntClear(e){
 }
 function newCycle(){
  if(mode!=='cycle'||P.cycle>=6)return;
+ P.history=[...new Set([...P.history,...P.kills])];
  P.cycle++;P.defeated+=P.kills.length;P.kills=[];P.pity=0;respawn();transition('play');rest();notifyHero('Охота '+(P.cycle+1)+'   •   Отряды вернулись, камни стали ценнее')
 }
 function campMenu(){
- let opts=[camp,...shrines.slice(0,3).filter((s,i)=>P.seals.includes(i)),...hunts.filter(h=>P.hunts.includes(h.id))].filter(s=>dist(P,s)>135);
- let [x,y]=panel(744,566,'Путевые огни'),cx=W/2;
+ let opts=[camp,...shrines.slice(0,3).filter((s,i)=>P.seals.includes(i)),...hunts.filter(h=>P.hunts.includes(h.id)),...posts.filter(h=>P.posts.includes(h.post))].filter(s=>dist(P,s)>135);
+ let [x,y]=panel(1040,566,'Путевые огни'),cx=W/2;
  center('Запас зелий, мана и здоровье восстановлены.',cx,y+112,18,mint);
- center(opts.length?'Выберите открытый маяк или святилище.':'Одолейте стража или цель охоты, чтобы открыть путь.',cx,y+146,17,faint);
- opts.forEach((s,i)=>button(x+41+i%2*340,y+181+floor(i/2)*52,321,40,s.name,()=>travel(s)));
- if(!opts.length){rule(cx,y+252,366);center('На карте [M] отмечены четыре новые цели охоты.',cx,y+292,18,sand)}
+ center('Открыто путевых огней в дальних землях   ·   '+P.posts.length+' / 4',cx,y+146,17,faint);
+ opts.forEach((s,i)=>button(x+39+i%3*325,y+181+floor(i/3)*52,311,40,s.name,()=>travel(s)));
+ if(!opts.length){rule(cx,y+252,366);center('Победите стража, выполните охоту или зажгите путевой огонь [E].',cx,y+292,18,sand)}
  rule(cx,y+393,628);
- button(x+40,y+420,321,46,'Сменить класс',()=>beginPicking('camp'));
- button(x+380,y+420,321,46,'Новая охота  ·  '+(P.cycle+1)+' / 7',()=>transition('cycle'),false,P.cycle>=6||!P.kills.length);
+ button(cx-330,y+420,321,46,'Сменить класс',()=>beginPicking('camp'));
+ button(cx+10,y+420,321,46,'Новая охота  ·  '+(P.cycle+1)+' / 7',()=>transition('cycle'),false,P.cycle>=6||!P.kills.length);
  button(cx-169,y+490,338,45,'Вернуться',closePanel,true);
 }

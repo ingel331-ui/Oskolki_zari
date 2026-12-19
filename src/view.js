@@ -141,7 +141,7 @@ function renderWorld(menu){
  else ln('#fc8793aa',sx(o.x),sy(o.y)-10,sx(o.x)+cos(o.attack)*190,sy(o.y)-10+sin(o.attack)*190*YS)
  }
  if(route)ellipse(sx(route.x),sy(route.y),7,4,null,'#ffdb8d');
- if(mark&&visible(mark)){let x=sx(mark.x),y=sy(mark.y);ellipse(x,y,10,5,null,'#ffcc65');ln('#ffa744',x,y,x,y-36);poly('#ffca64',x,y-36,x+16,y-30,x,y-24)}
+ const pin=activePin();if(pin&&visible(pin)){let x=sx(pin.x),y=sy(pin.y);ellipse(x,y,10,5,null,'#ffcc65');ln('#ffa744',x,y,x,y-36);poly('#ffca64',x,y-36,x+16,y-30,x,y-24)}
  for(let o of list){
  let x=sx(o.x),y=sy(o.y),k=o.k;
  if(!k){
@@ -153,7 +153,7 @@ function renderWorld(menu){
  lights.push([x,y-18,45,'#ffd285',.125])
  }
  if(!hero&&(o===hover||o===target))ellipse(x,y,19,8,'#ff42232e','#ef9267');
- if(o.ally){ellipse(x,y,15,7,'#32efbc47','#86ffdc');box('#0e212a',x-12,y+5,25,3);box('#86ffdc',x-11,y+6,23*o.life/16,1)}
+ if(o.ally){ellipse(x,y,15,7,'#32efbc47','#86ffdc');box('#0e212a',x-12,y+5,25,3);box('#86ffdc',x-11,y+6,23*o.life/o.duration,1)}
  if(o.elite){ellipse(x,y,21,10,null,'#ffbd53');lights.push([x,y-16,38,'#ffb32b',.31])}
  if(o.shout>0)ellipse(x,y,22,11,null,'#ff7427',2);
  if(o.hex>0)ellipse(x,y,15,8,'#b176f896','#dda9ff');
@@ -185,6 +185,7 @@ function renderWorld(menu){
  if(o.elite)for(let d of [-1,1]){ln('#edb644',x,y-65,x+d*10,y-71,2);box('#ffe695',x+d*9,y-73,3,3)}
  if(o.slow>0){ellipse(x,y,16,6,'#75e5ff94');crystal(x-9,y,14,0);crystal(x+10,y+1,10,0)}
  if(o.boss)lights.push([x,y-36,70,'#fc377a',.22]);
+ }else if(k==='quest'){paintMonument(o,x,y,lights)
  }else if(o===stormGate){paintGate(x,y,lights)
  }else if(k==='sage'||k==='smith'){
  drawSprite(actor(k),x,y,k==='sage'?-1:1)
@@ -193,7 +194,7 @@ function renderWorld(menu){
  }else{
  let active=k==='altar'&&P&&(o.hunt!=null?P.hunts.includes(o.hunt):P.seals.includes(o.id)||o.id===3&&P.won);
  let im=prop(k==='chest'&&P&&P.opened.includes(o.id)?'open':k,o.b,active?1:o.i);
- let fade=!menu&&['tree','pillar','tent','arch'].includes(k)&&list.some(z=>(z===P||!z.k&&(z.locked||z.ally||z===hover||z===target))&&abs(o.x-z.x)<(k==='pillar'?28:69)&&o.y>z.y&&o.y-z.y<(im.height/(im.factor||1)+18)/YS);
+ let fade=!menu&&['tree','pillar','tent','arch'].includes(k)&&list.some(z=>(z===P||z.k==='quest'&&!P.visited.includes(z.id)||!z.k&&(z.locked||z.ally||z===hover||z===target))&&abs(o.x-z.x)<(k==='pillar'?28:69)&&o.y>z.y&&o.y-z.y<(im.height/(im.factor||1)+18)/YS);
  drawSprite(im,x,y,1,fade?.23:1);
  if(k==='torch'||k==='fire')flame(x,y-(k==='fire'?6:39),x);
  if(k==='tent'){
@@ -252,7 +253,7 @@ function renderWorld(menu){
  v.globalAlpha=1
  }
  // Petals, snow, cinders and motes move at two depths over the terrain.
- let region=arena?2:[0,1,2,3,4,3,2,0,4][biome(camera.x,camera.y)],rate=[7,31,52,-11,-39][region];
+ let region=arena?2:[0,1,2,3,4,3,2,0,4,0,1,3,2][biome(camera.x,camera.y)],rate=[7,31,52,-11,-39][region];
  let W0=VW+30,H0=VH+30;
  for(let i=0;i<(region===2?120:54);i++){
   let depth=i%2?.71:1.09,t=tick*depth;

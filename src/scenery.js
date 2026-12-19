@@ -4,7 +4,12 @@ shades.push(
  ['#252533','#494656','#716461','#81756a','#967f6d','#b39a77','#c9bc8e'],
  ['#121f32','#233442','#284954','#365b5b','#48736a','#67957e','#9db493'],
  ['#191620','#29212e','#382934','#493238','#70463c','#9b5633','#dc7e3a']);
-foliage.push(...[shades[5],shades[6],shades[7],shades[8]]);
+shades.push(
+ ['#071e24','#0c332e','#125044','#236b51','#339567','#7ac584','#caf898'],
+ ['#2a1a20','#48312b','#705037','#916239','#b88946','#e5b758','#f6d889'],
+ ['#251522','#411f32','#5a243d','#803147','#ac4853','#ea7962','#ffd091'],
+ ['#0b162f','#192948','#294569','#45658b','#668cad','#99d3e1','#e5f8f9']);
+foliage.push(...shades.slice(5));
 
 // Paint the island with a quieter palette and multiscale surface detail.
 const lands=[
@@ -22,7 +27,7 @@ const canopies=[
  ['#17112a','#261a34','#41203f','#673051','#9b4c69','#cb7594','#f8b58b'],
  ...lands.slice(4)];
 const pigmentRGB=lands.map(colors=>colors.map(c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16))));
-for(let i=0;i<9;i++){shades[i]=lands[i];foliage[i]=canopies[i]}
+for(let i=0;i<lands.length;i++){shades[i]=lands[i];foliage[i]=canopies[i]}
 const perlinTable=Float32Array.from({length:65536},rng(7139).bind(null,1));
 function noise(x,y){
  let i=floor(x),j=floor(y),p=x-i,q=y-j,a=(j&255)*256,b=((j+1)&255)*256,u=i&255,w=(i+1)&255;
@@ -33,7 +38,7 @@ function paintTile(a,ox,oy){
  const img=a.createImageData(TS,TS),data=img.data,r=rng(ox*31+oy+8233);
  const soil=[[58,42,37],[89,63,46],[117,83,57],[144,108,74],[169,132,90],[194,153,112]];
  let roadGrid=new Float32Array(65*65),typeGrid=new Uint8Array(65*65);
- const arenas=[camp,...shrines,ruin,...hunts];
+ const arenas=[camp,...shrines,ruin,...hunts,...posts];
  for(let j=0;j<=64;j++)for(let i=0;i<=64;i++){
   let x=ox+i*4,y=(oy+j*4)/YS,k=j*65+i;
   roadGrid[k]=min(104,way(x,y));typeGrid[k]=biome(x,y);
@@ -81,7 +86,7 @@ function paintTile(a,ox,oy){
    let l=r(6)+1;
    a.beginPath();a.moveTo(i+z,k);a.lineTo(i+z*2-1,k-l);a.strokeStyle=lands[b][z===0?1:floor(3+r(4))]+'b0';a.lineWidth=.95;a.stroke()
   }
-  if(r()<.024){a.fillStyle=['#ffe4a1','#ffc368','#e1f6ff','#fcb7e1','#ff9552','#a4f9cf','#f7f3dc','#f7cdb2','#ff8b44'][b];a.fillRect(i,k-5,1.9,1.8);a.fillRect(i+3,k-3,1,1)}
+  if(r()<.024){a.fillStyle=['#ffe4a1','#ffc368','#e1f6ff','#fcb7e1','#ff9552','#a4f9cf','#f7f3dc','#f7cdb2','#ff8b44','#a2ffac','#ffe984','#ffb988','#aeebff'][b];a.fillRect(i,k-5,1.9,1.8);a.fillRect(i+3,k-3,1,1)}
  }
 }
 function painting(name,w,h,scale,fn){
@@ -96,7 +101,7 @@ function painting(name,w,h,scale,fn){
 }
 function timber(b,id){
  return painting('wood.'+b+'.'+id,176,212,2,(a,r,shape,stroke,oval,lin)=>{
-  let p=canopies[b],h=106+r(27),pine=b===2||id%3===0&&![4,5,6,8].includes(b),bare=b===8||b===4&&id%3===0;
+  let p=canopies[b],h=106+r(27),pine=b===2||b===12||id%3===0&&![4,5,6,8].includes(b),bare=b===8||b===4&&id%3===0;
   let dark='#1d161a',bark=lin(-10,0,7,0,'#291d1d','#935c35','#563726','#21191b');
   for(let d of [-1,1])for(let i=0;i<6;i++){
    let X=d*(12+r(14)),Y=r(9)-5;

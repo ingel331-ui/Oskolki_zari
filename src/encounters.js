@@ -122,7 +122,7 @@ function enemyAt(s){
 function guarding(e){return e.t==='guard'&&e.guardBreak<=0&&!e.wind&&!e.slow}
 function hazard(x,y,r,t,d){placeField('hazard',x,y,r,t,1,d,'#ff5e41')}
 function aggro(e){
- if(e.locked||dist(P,camp)<182)return;
+ if(e.locked||atShelter(182))return;
  e.locked=true;
  for(let q of mobs)if(!q.boss&&q.health>0&&abs(q.x-e.x)<136&&dist(e,q)<136)q.locked=true
 }
@@ -143,7 +143,7 @@ function enemyUpdate(e,dt){
  if(e.trait==='Стужа'&&e.locked&&d<92&&P.inv<=0)P.web=max(P.web,.15);
  const f=foes[e.t],a=angle(e,P),angry=e.boss&&e.health<e.maxHp*.5;
  if(!e.locked&&d>(e.boss?269:e.t==='archer'?235:208)){e.walk=0;return}
- let retreat=dist(P,camp)<174||hypot(e.sx-e.x,e.sy-e.y)>(e.boss?330:370)||d>425;
+ let retreat=atShelter(174)||hypot(e.sx-e.x,e.sy-e.y)>(e.boss?330:370)||d>425;
  if(retreat){
   let h=atan2(e.sy-e.y,e.sx-e.x);e.locked=false;e.wind=e.charge=0;
   if(hypot(e.sx-e.x,e.sy-e.y)>5)move(e,cos(h)*dt*101,sin(h)*dt*101);return
