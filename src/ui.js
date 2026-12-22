@@ -1,5 +1,5 @@
 'use strict';
-const cream='#f7ebce',sand='#efc777',faint='#c0bbcb',mint='#6de5c8',lineCol='#938192',dark='#151422f5';
+const cream='#f7ebce',sand='#efc777',faint='#b3c3c0',mint='#6de5c8',lineCol='#957245',dark='#09161cf5';
 let buttons=[],mapImg,tooltip='',prevMode='play',askNew=false,lastStamp=0;
 function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
 function line(x1,y1,x2,y2,c,w=1){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}
@@ -9,25 +9,8 @@ function diamond(x,y,r,c,s=null){
  if(s){ctx.lineWidth=1.2;ctx.strokeStyle=s;ctx.strokeRect(-r*.7,-r*.7,r*1.4,r*1.4)}ctx.restore()
 }
 function plate(x,y,w,h,c=dark,b=lineCol,k=8){
- x=round(x);y=round(y);w=round(w);h=round(h);
- let step=max(1,min(round(k/4),floor(h/7),floor(w/7))),u=x+w,t=y+h;
- ctx.beginPath();ctx.moveTo(x+2*step,y);
- for(let [a,l,d,f] of [[u,y,-1,1],[u,t,-1,-1],[x,t,1,-1],[x,y,1,1]]){
-  if(d===f){ctx.lineTo(a,l+f*2*step);ctx.lineTo(a+d*step,l+f*2*step);ctx.lineTo(a+d*step,l+f*step);ctx.lineTo(a+d*2*step,l+f*step);ctx.lineTo(a+d*2*step,l)}
-  else{ctx.lineTo(a+d*2*step,l);ctx.lineTo(a+d*2*step,l+f*step);ctx.lineTo(a+d*step,l+f*step);ctx.lineTo(a+d*step,l+f*2*step);ctx.lineTo(a,l+f*2*step)}
- }
- ctx.closePath();
- if(c){ctx.fillStyle=c;ctx.fill()}if(b){ctx.strokeStyle=b;ctx.lineWidth=2;ctx.stroke()}
-}
-function rivet(x,y,c='#e9dbbc'){
- rect(x-4,y-4,8,8,'#0a0811');rect(x-3,y-3,6,6,'#6d5e68');rect(x-3,y-3,4,4,c);rect(x-2,y-2,2,2,'#fff9df')
-}
-function iron(x,y,w,h,fill='#171521'){
- plate(x-3,y-3,w+6,h+7,'#0b0811','#070711',12);
- plate(x,y,w,h,grad(0,y,0,y+h,'#9897a5','#45445a','#292538','#645964'),'#232130',10);
- plate(x+5,y+5,w-10,h-10,fill,'#0c0b18',6);
- rect(x+10,y+1,w-20,2,'#d3c8ad');
- for(let a of [x+6,x+w-6])for(let b of [y+6,y+h-6])rivet(a,b)
+ ctx.beginPath();ctx.moveTo(x+k,y);ctx.lineTo(x+w-k,y);ctx.lineTo(x+w,y+k);ctx.lineTo(x+w,y+h-k);ctx.lineTo(x+w-k,y+h);ctx.lineTo(x+k,y+h);ctx.lineTo(x,y+h-k);ctx.lineTo(x,y+k);ctx.closePath();
+ if(c){ctx.fillStyle=c;ctx.fill()}if(b){ctx.strokeStyle=b;ctx.lineWidth=1.2;ctx.stroke()}
 }
 function grad(x,y,X,Y,...cs){let a=ctx.createLinearGradient(x,y,X,Y);cs.forEach((c,i)=>a.addColorStop(i/(cs.length-1),c));return a}
 function text(s,x,y,size=18,c=cream,align='left',face=false,bold=false,shadow=true,width=1600){
@@ -58,26 +41,24 @@ function hot(x,y,w,h,fn,tip=''){
  buttons.push({x,y,w,h,fn});let over=inside(x,y,w,h);if(over&&tip)tooltip=tip;return over
 }
 function button(x,y,w,h,s,fn,main=false,off=false){
- let over=off?false:hot(x,y,w,h,fn),accent=main||over;
- let col=off?'#484254':accent?'#ffc45d':'#898292';
- plate(x-2,y-2,w+4,h+6,'#090711','#070610',7);
- plate(x,y,w,h,off?'#231f2b':accent?grad(x,y,x,y+h,over?'#ef6938':'#bb3b29','#971e26','#4b1424'):grad(x,y,x,y+h,'#353e4a','#222935','#171a20'),col,7);
- rect(x+6,y+2,w-12,3,off?'#353342':accent?'#ff9451':'#615b55');
- rect(x+6,y+h-5,w-12,3,off?'#161421':accent?'#310e17':'#141222');
- if(w>220)for(let d of [-1,1])rivet(x+w/2+d*(w/2-15),y+h/2,accent?'#ffca58':'#998c85');
- let color=off?'#938f9a':accent?'#ffe899':'#fff5dc',limit=w-(w>220?48:14);
- 
- text(s,x+w/2,y+h/2+1,h>=46?19:16,color,'center',true,true,true,limit)
+ let over=off?false:hot(x,y,w,h,fn);
+ let accent=main||over;
+ if(over)glow(x+w/2,y+h/2,w*.55,'#ffbc3f16');
+ plate(x,y,w,h,off?'#101d23':accent?grad(x,y,x,y+h,over?'#ffe3a0':'#f6d591',over?'#eaaa46':'#cf9346'):'#10222bf7',off?'#3f4a4d':accent?'#ffeaac':'#ab8754');
+ plate(x+4,y+4,w-8,h-8,null,off?null:accent?'#896137':'#7f66384d',5);
+ if(w>220)for(let d of [-1,1])diamond(x+w/2+d*(w/2-21),y+h/2,4,off?'#476064':accent?'#75431d':sand);
+ text(s,x+w/2,y+h/2+1,h>=46?20:16,off?'#627577':accent?'#281d15':cream,'center',true,true,false,w-(w>220?62:16))
 }
 function drawIcon(k,x,y,w){ctx.drawImage(icon(k),x-w*.5,y-w*.49,w,w*42/36)}
 function title(){
- rect(0,0,W,H,grad(0,0,W*.68,0,'#0c0716fa','#110c1aed','#181025b4','#09162000'));
+ rect(0,0,W,H,grad(0,0,W*.68,0,'#061219fa','#07151de7','#07151dc4','#09162000'));
  rect(0,0,W,H,grad(0,H,0,H*.69,'#06111b99','#06111b00'));
  let x=W*.239,y=H*.5;
  symbol(x,y-219,1.24);
- center('ОСКОЛКИ',x,y-133,80,grad(0,y-181,0,y-92,'#fffbd7','#ffdc91','#ad652a'),true,true,492);
- center('З А Р И',x,y-52,65,grad(0,y-84,0,y-8,'#fff6d4','#df9f51','#a4541d'),true,true,389);
+ center('ОСКОЛКИ',x,y-128,83,grad(0,y-171,0,y-87,'#ffffe9','#ffdfa1','#b37938'),true,true);
+ center('З А Р И',x,y-45,69,grad(0,y-86,0,y-9,'#fff6ce','#eeb562'),true,true);
  rule(x,y+11,355);
+ center('Г Л А В А   I     •     Д Е Р Ж И   Л И Н И Ю',x,y+32,15,sand,true,true,345);
  if(askNew){
  center('Начать сначала?',x,y+59,23,cream,true,true);center('Текущий прогресс будет заменён.',x,y+93,17,faint);
  button(x-151,y+121,302,48,'Начать заново',()=>{askNew=false;beginPicking()},true);button(x-151,y+182,302,44,'Отмена',()=>askNew=false)
@@ -87,7 +68,7 @@ function title(){
  button(x-155,y+183,310,47,'Загрузить из файла',importSave);
  if(saved)center(professions[saved.job].name+'   ◆   Ур. '+saved.level+'   ◆   '+area(saved),x,y+266,17,sand,true,false,480)
  }
- text(importErr||'Осколки зари    ◆    Версия 4.5',44,H-33,16,importErr?'#ff8c74':'#e4c28b','left',true);
+ text(importErr||'Осколки зари    ◆    Версия 4.11',44,H-33,16,importErr?'#ff8c74':'#e4c28b','left',true);
  button(W-256,H-67,164,40,'Музыка  [L]',soundMenu);soundButton(W-76,H-68)
 }
 function soundButton(x,y){
@@ -102,40 +83,9 @@ function bar(x,y,w,h,p,c,top){
  let a=max(0,(w-6)*clamp(p,0,1));if(a>0){rect(x+3,y+3,a,h-6,grad(0,y,0,y+h,top,c,'#0005'));rect(x+3,y+3,a,2,'#fff4')}
 }
 function smallKey(x,y,s){plate(x-14,y-11,28,22,'#0c1c22','#977c51',4);center(s,x,y+1,14,cream,false,true)}
-function orb(x,y,current,total,side){
- let pct=clamp(current/total,0,1),c=side?'#4fc9ff':'#ff7358',metal=grad(x-39,y-55,x+14,y+60,'#faf2c9','#8c6340','#f4dc99','#503526','#deae64');
- glow(x,y,86,c+'36');
- circle(x,y,64,'#080b0e','#231c20',3);circle(x,y,60,'#1c191c',metal,5);
- circle(x,y,54,'#090d17','#b59c6b',1.4);
- for(let d of [-1,1]){
-  for(let q=0;q<4;q++){
-   let Y=y-36+q*18,u=55+q*2;
-   ctx.beginPath();ctx.moveTo(x+d*u,Y);ctx.quadraticCurveTo(x+d*73,Y-3,x+d*(84-3*q),Y-23);
-   ctx.quadraticCurveTo(x+d*82,Y-3,x+d*(u-4),Y+24);ctx.closePath();ctx.fillStyle=metal;ctx.fill();
-   ctx.strokeStyle='#170f11';ctx.lineWidth=2;ctx.stroke()
-  }
-  for(let j=0;j<9;j++){
-   let a=j*.37+.1;circle(x+58*d*sin(a),y+58*cos(a),2.4,metal,'#1c1620')
-  }
- }
- ctx.save();circle(x,y,50,'#121523');ctx.clip();
- let h=y+51-104*pct;
- let liq=ctx.createRadialGradient(x-14,y+25,3,x,y,54);
- (side?['#75d4ff','#1b8bea','#173a97','#0b1649']:['#ff8640','#e42324','#980e22','#390b1e']).forEach((co,i)=>liq.addColorStop(i/3,co));
- if(pct>0){
-  ctx.beginPath();ctx.moveTo(x-51,y+53);
-  for(let j=-51;j<=51;j+=2)ctx.lineTo(x+j,h+sin(j*.11+tick*3)*1.75);
-  ctx.lineTo(x+51,y+53);ctx.closePath();ctx.fillStyle=liq;ctx.fill();ctx.strokeStyle=c;ctx.lineWidth=1.6;ctx.stroke();
-  for(let i=0;i<13;i++){let u=x+34*sin(i*19),z=(tick*.23+i/13)%1;circle(u,y+49-z*(y+49-h),1+sin(i)*.5,'#fff7da69')}
- }
- let glint=ctx.createRadialGradient(x-17,y-33,1,x-16,y-37,34);glint.addColorStop(0,'#ffffff9d');glint.addColorStop(1,'#ffffff00');rect(x-51,y-51,102,102,glint);
- ctx.beginPath();ctx.arc(x,y,44,3.72,4.66);ctx.strokeStyle='#fffce6af';ctx.lineWidth=2.6;ctx.stroke();
- ctx.restore();diamond(x,y-62,10,'#2d1a1f','#d2a766');diamond(x,y-62,6,c);diamond(x,y+59,8,'#3f2626',sand);
- center(Math.ceil(current)+' / '+total,x,y+2,18,'#fff8e7',true,true,91)
-}
 function hud(){
  for(let e of mobs){
- let x=sx(e.x)*unit,y=(sy(e.y)-(e.boss?99:['hound','fang'].includes(e.t)?48:74))*unit;
+ let x=sx(e.x)*unit,y=(sy(e.y)-(e.boss?99:isWolf(e.t)?48:74))*unit;
  if(x<0||x>W||y<0||y>H||e.health<=0)continue;
  if(e.locked||e===hover||e===target||e.health<e.maxHp){
  if(!e.boss){
@@ -144,14 +94,18 @@ function hud(){
   let hpWidth=round(58*e.health/e.maxHp);
   rect(x-29,y+1,hpWidth,5,e.elite?'#e47617':'#dc1026');rect(x-29,y+1,hpWidth,2,e.elite?'#ffe26b':'#ff6651');
   text(e.lv,x-36,y+3,14,e.lv>P.level+5?'#ff9771':sand,'right',false,true);
-  if(e===hover||target===e)center((e.elite?'★ ':'')+foes[e.t][0]+'  ·  Ур. '+e.lv+(e.trait?' · '+e.trait:'')+(guarding(e)?'  •  Блок':''),x,y-14,16,e.elite?sand:cream,true,true)
+  if(e===hover||target===e)center((e.elite?'★ ':'')+(e.trialUnit&&trial?.id===28?'Дух круга':foes[e.t][0])+'  ·  Ур. '+e.lv+(e.trait?' · '+e.trait:'')+(guarding(e)?'  •  Блок':''),x,y-14,16,e.elite?sand:cream,true,true)
  }
  }}
  if(!P.arena)for(let o of points){
- if((o.k==='smith'||o.k==='sage'||o.k==='relic'&&!P.rune)&&dist(P,o)<299){
- let x=sx(o.x)*unit,y=(sy(o.y)-77)*unit;
- if(o.k==='sage'&&(!P.talk||P.rune===1)){diamond(x,y-14,16,'#382714',sand);center('!',x,y-13,19,'#ffe9a7',true,true)}
- else center(o.k==='sage'?'Мира':o.k==='smith'?'Торен':'Лунная руна',x,y,18,sand,true,true)
+ if((o.name&&townKinds.has(o.k)||o.k==='smith'||o.k==='sage'||o.k==='relic'&&!P.rune)&&dist(P,o)<299){
+ let x=sx(o.x)*unit,y=(sy(o.y)-61)*unit;
+ if(o.k==='sage'&&(!P.talk||P.rune===1)){diamond(x,y-12,14,'#382714',sand);center('!',x,y-11,19,'#ffe9a7',true,true)}
+ else {
+  const caption=o.name||(o.k==='sage'?'Нэрис':o.k==='smith'?'Торен':'Лунная руна');
+  const w=24+caption.length*10;
+  plate(x-w/2,y-12,w,24,'#08151cdd','#a6784b',5);center(caption,x,y,17,sand,true,true)
+ }
  }}
  let labelsOnScreen=[];
  for(let t of floaters){
@@ -175,7 +129,7 @@ function hud(){
  plate(W/2-218,17,436,56,'#08111ae6');center(foes[boss.t][0]+'   ·   Ур. '+boss.lv,W/2,37,21,sand,true,true,397);
  bar(W/2-200,53,400,14,boss.health/boss.maxHp,'#b42a42','#fb8654');
  center(Math.ceil(boss.health)+' / '+boss.maxHp,W/2,60,13,'#fff0d7',false,true);
- if(P.arena)rocHUD(boss);
+ if(boss.t==='lord')rocHUD(boss);
  else{
   const [name,c]=techniques[boss.t],active=boss.chant>0;
   const moveName={ring:'Кольцо снарядов',shot:'Залп',hit:'Тяжёлый удар'};
@@ -188,39 +142,43 @@ function hud(){
  ctx.globalAlpha=min(1,zt*1.8);center(zone,W/2,51,31,cream,true,true);rule(W/2,77,278);ctx.globalAlpha=1
  }
  if(nt>0&&!P.arena&&!boss){ctx.globalAlpha=min(1,nt*2);let w=min(520,30+notice.length*9.9);plate(W/2-w/2,83,w,34,'#071620d9','#9e825679',6);center(notice,W/2,100,17,'#ffdda1',false,false,w-15);ctx.globalAlpha=1}
- // Quest and progression
- let x=24,y=19;
- plate(x,y,259,46,'#100d1beb','#726075',7);
- text(kit().name,x+14,y+23,21,kit().color,'left',true,true,true,133);
- text('Ур. '+P.level,x+193,y+24,16,cream,'right',false,true);
- rect(x+200,y+9,2,28,'#605267');
- let a=x+216;rect(a-5,y+17,11,12,'#a3561c');rect(a-6,y+16,11,11,'#f6a829');rect(a-4,y+16,5,3,bone);
- text(P.gold,x+226,y+24,15,sand,'left',false,true,true,30);
- hot(x,y,259,46,()=>openTab('hero'),'Герой [I]   •   Опыт '+P.xp+' / '+limit());
+ // Hero badge and resource bars
+ let x=27,y=25;
+ plate(x+28,y+4,251,78,'#081620ec','#98764d');
+ bar(x+60,y+11,209,25,P.hp/hpMax(),'#b52338','#ff6b55');bar(x+60,y+40,209,21,P.mp/mpMax(),'#1b6eaa','#47c8ff');
+ center(Math.ceil(P.hp)+' / '+hpMax(),x+168,y+24,15,'white',false,true);
+ center(floor(P.mp)+' / '+mpMax(),x+168,y+51,14,'white',false,true);
+ rect(x+62,y+68,203,4,'#455158');rect(x+62,y+68,203*P.xp/limit(),4,sand);
+ circle(x+34,y+39,40,'#111f27','#d4ab67',2);circle(x+34,y+39,35,'#273238','#8d6744',1);
+ ctx.save();ctx.beginPath();ctx.arc(x+34,y+39,34,0,TAU);ctx.clip();ctx.drawImage(wornActor(),x+34-111,y-76,222,206);ctx.restore();
+ diamond(x+34,y+75,18,'#152128',sand);center(P.level,x+34,y+76,16,cream,true,true);
+ hot(x-4,y,290,95,()=>openTab('hero'),'Герой [U]   •   Опыт '+P.xp+' / '+limit());
+ if(P.points>0){diamond(x+69,y+11,12,'#a52c24',sand);center('+',x+69,y+10,18,cream,false,true)}
+ text(kit().name+'  ·  '+P.gold+' монет',x+80,y+91,15,cream,'left',false,true,true,196);
  let aim=P.arena?'Небесная цитадель':P.won?'Солнце вернулось':P.seals.length<3?'Осколки зари   '+P.seals.length+' / 3':'Врата грозы  ·  Ур. 80';
- let sub=P.arena?'Уклоняйтесь от огня  ·  Пробел':P.won?'Исследуйте долину':P.seals.length===3?'Войдите во врата на севере [E]':!P.talk&&dist(P,camp)<190?'Щёлкните по Мире у арки':'Стражи святилищ  ·  Ур. 20, 40, 60';
+ let sub=P.arena?'Уклоняйтесь от огня  ·  Пробел':P.won?P.answer?'Исследуйте долину':'Колокол в Звонцах  ·  E':P.seals.length===3?'Войдите во врата на севере [E]':!P.talk&&dist(P,camp)<190?'Щёлкните по Нэрис у звонницы':'Стражи святилищ  ·  Ур. 20, 40, 60';
+ if(P.duel){aim='Арена Торена';sub='Камень босса и '+P.duel.dust+' пыли'}
  if(!P.arena&&P.tracked&&!mark){
   const state=questState[P.tracked-1],next=state.current;
   aim=quests[P.tracked-1].name;
-  sub=!next?'Заберите награду [F]':!questTarget?'Заберите награду за печать [F]':next.label+'  '+next.count+'/'+next.need
+  sub=!next?'Заберите награду [F]':!questTarget?'Заберите награду за печать [F]':next.kind==='drills'&&P.drills.includes(P.job)?'Смените класс у костра [E]':next.label+'  '+next.count+'/'+next.need
  }
- rect(x-3,72,330,62,grad(x,0,x+328,0,'#0b0815e8','#0b0815bc','#0b081500'));
- diamond(x+12,90,8,null,sand);diamond(x+12,90,4,sand);
- text(aim,x+29,91,20,sand,'left',true,true,true,261);text(sub,x+29,116,16,cream,'left',false,false,true,268);
- hot(x,72,290,62,()=>openTab('map'),P.arena?'Отступить [M]':'Карта мира [M]');
+ rect(14,131,337,67,grad(14,0,351,0,'#06161cd9','#06161c99','#06161c00'));
+ diamond(38,153,8,null,sand);diamond(38,153,4,sand);
+ text(aim,57,154,21,sand,'left',true,true,true,270);text(sub,57,179,16,cream,'left',false,false,true,273);
+ hot(17,132,283,64,()=>openTab('map'),P.arena?'Отступить [M]':'Карта мира [M]');
  if(!P.arena)miniMap();else button(W-222,23,193,43,'Отступить  [E]',()=>openTab('retreat'));
- let icons=[kit().basic,equipped(0)[0],equipped(1)[0],'dash','pot'],labels=['ЛКМ','ПКМ','R','Пробел','Q'],titles=[kit().weapon+'   •   '+kit().passive,...[0,1].map(i=>equipped(i)[1]+'   •   '+equipped(i)[2]+' маны'),'Рывок  •  уход от удара',boss?'Зелье  •  +56% здоровья  •  Перезарядка 4 с':'Выпить зелье  •  +56% здоровья'];
- let effects=[P.barrier?'Барьер '+P.barrier:'',P.shield>0?'Щит  '+P.shield.toFixed(1)+' с':'',P.web>0?'Паутина':'',allies.length?'Скелеты  '+Math.ceil(allies[0].life)+' с':''].filter(Boolean);
- if(effects.length){plate(x,142,222,33,'#120e1ced');center(effects.join('  /  '),x+111,158,16,kit().color,false,true,211)}
+ let icons=[kit().basic,equipped(0)[0],equipped(1)[0],'dash','pot'],labels=['ЛКМ','ПКМ','R','Пробел','Q'],titles=[kit().weapon+'   •   '+kit().passive,...[0,1].map(i=>equipped(i)[1]+'   •   '+statNumber(equipped(i)[2])+' маны'),'Рывок  •  уход от удара',boss?'Зелье  •  +56% здоровья  •  Перезарядка 4 с':'Выпить зелье  •  +56% здоровья'];
+ let effects=[P.barrier?'Барьер '+P.barrier:'',P.shield>0?'Щит  '+P.shield.toFixed(1)+' с':'',P.web>0?'Замедление':'',allies.length?'Скелеты  '+Math.ceil(allies[0].life)+' с':''].filter(Boolean);
+ if(effects.length){plate(x,205,222,33,'#06161cd9');center(effects.join('  /  '),x+111,221,16,kit().color,false,true,211)}
  let y0=H-103,cx=W/2;
- iron(cx-210,y0-3,420,108);
+ plate(cx-202,y0-4,404,91,'#06121dec');
  for(let i=0;i<5;i++){
-  let x=cx+(i-2)*70,c=[P.cd,P.fire,P.ice,P.dash,boss?P.flask:0][i];
+  let x=cx+(i-2)*77,c=[P.cd,P.fire,P.ice,P.dash,boss?P.flask:0][i];
   let active=hot(x-34,y0,68,84,[()=>strike(P.a),cast,nova,dash,potion][i],titles[i]);
-  let col=[kit().theme,kit().theme,kit().theme,'#124a47','#661d34'][i];
-  plate(x-32,y0+6,64,74,grad(0,y0,0,y0+70,col,'#131222'),active?bone:'#776e85',5);
-  rect(x-29,y0+9,58,2,'#faf3ff46');rect(x-29,y0+57,58,21,'#0d0b15');
-  glow(x,y0+32,29,col+'b6');drawIcon(icons[i],x,y0+31,55);
+  let col=['#224055','#61321d','#164267','#13413a','#54232b'][i];
+  plate(x-33,y0+2,66,76,grad(0,y0,0,y0+76,col,'#08141a'),active?cream:'#b08c53',6);
+  drawIcon(icons[i],x,y0+27,51);
   let low=i===1&&P.mp<equipped(0)[2]||i===2&&P.mp<equipped(1)[2];
   if(c>0||low||i===4&&P.potions===0){rect(x-30,y0+8,60,49,low?'#111833ca':'#0a0813a8');if(c>.3)center(c.toFixed(1),x,y0+32,19,cream,true,true);else if(low)center('Мана',x,y0+32,15,'#89e5ff',false,true)}
   if(i===4)center(P.potions,x+20,y0+45,17,cream,true,true,23);
@@ -233,24 +191,21 @@ function hud(){
   }
   center(labels[i],x,y0+68,15,active?sand:cream,true,true,56);
  }
- rect(cx-185,H-18,370,12,'#0a0813');rect(cx-181,H-16,362,7,'#4a3444');
- let xp=clamp(P.xp/limit(),0,1);
- rect(cx-181,H-16,362*xp,7,'#d77127');rect(cx-181,H-16,362*xp,3,'#ffdd75');
- for(let j=1;j<10;j++)rect(cx-181+round(j*36.2),H-16,2,7,'#181321ae');
- hot(cx-183,H-18,366,14,()=>openTab('hero'),'Опыт   '+P.xp+' / '+limit());
- for(let j=0;j<2;j++){
-  let x=cx+(j?1:-1)*241;
-  orb(x,H-77,j?floor(P.mp):P.hp,j?mpMax():hpMax(),j);
-  hot(x-52,H-129,104,104,()=>openTab('hero'),j?'Мана':'Здоровье')
- }
- button(18,H-62,126,42,'Герой [I]'+(P.points?' +':''),()=>openTab('hero'),P.points>0);
+ button(18,H-62,126,42,'Герой [U]'+(P.points?' +':''),()=>openTab('hero'),P.points>0);
  button(157,H-62,132,42,'Умения [B]',()=>beginPicking('play'));
  button(W-297,H-62,147,42,'Бестиарий [H]',()=>openTab('guide'));button(W-137,H-62,121,42,'Меню [Esc]',()=>openTab('pause'));
  button(18,H-113,126,39,'Камни [G]',gemOpen);
  button(157,H-113,132,39,'Таланты [T]',()=>openTab('talents'),unlockAvailable());
- if(!P.arena)button(W-297,H-113,281,39,readyCount?'Забрать награду [F]  ·  '+readyCount:'Задания [F]  ·  '+P.completed.length+' / 20',()=>openTab('journal'),readyCount>0);
- gemDropsHUD();
- if(saveWarn)text('Сохраните в файл через Esc',24,H-132,15,sand)
+ if(!P.arena)button(W-297,H-113,281,39,readyCount?'Забрать награду [F]  ·  '+readyCount:'Задания [F]  ·  '+P.completed.length+' / '+quests.length,()=>openTab('journal'),readyCount>0);
+ if(!P.arena&&!trial){
+  let unread=pages49().some(taleUnread);
+  const bx=W-297,by=H-159;
+  button(bx,by,281,38,unread?'Новая запись  ·  История [C]':'История  [C]',()=>readPage(),unread)
+ }
+ button(18,H-159,271,38,'Экипировка  [I]'+(newArm||stoneUnread?'   ◆':''),()=>showGear(),newArm||stoneUnread);
+ gearNotice();stoneNotice();gemDropsHUD();
+ if(trial)trialHud();
+ if(saveWarn)text('Сохраните в файл через Esc',24,H-248,15,sand)
 }
 const mapScale=25.5,mapZoom=mapScale*.164;
 function makeMap(){
@@ -281,45 +236,61 @@ function makeMap(){
 function mapPoint(o){if(posts.includes(o))return P.posts.includes(o.post)?mint:'#77c8ff';if(hunts.includes(o))return P.hunts.includes(o.id)?mint:'#ff956f';return o===camp?'#fdb45e':o===ruin?'#e5baff':o===shrines[3]?'#ff5d6a':P.seals.includes(shrines.indexOf(o))?mint:'#ffd674'}
 function miniMap(){
  const mark=activePin();
- let x=W-113,y=98,r=86,b=74;
+ let x=W-111,y=112,r=76;
  if(!mapImg)makeMap();
- iron(x-r-6,y-b-6,2*r+12,2*b+36);
- ctx.save();ctx.beginPath();ctx.rect(x-r,y-b,2*r,2*b);ctx.clip();
+ circle(x,y,r+5,'#0b151e','#c19a5f',2);ctx.save();ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.clip();
  ctx.drawImage(mapImg,x-(255+P.x/mapScale)*mapZoom,y-(232+P.y/mapScale)*mapZoom,510*mapZoom,464*mapZoom);
- rect(x-r,y-b,2*r,2*b,'#0b061d5a');
- for(let o of [...sites,...posts,...chests,...monuments]){if(abs(o.x-P.x)>550||abs(o.y-P.y)>490||o.k==='quest'&&P.visited.includes(o.id))continue;
- if(o.k==='chest'&&P.opened.includes(o.id))continue;diamond(x+(o.x-P.x)*.164,y+(o.y-P.y)*.164,o.k==='quest'?6:o.k?4:6,o.k==='quest'?'#fa96ec':o.k?'#ffd16b':mapPoint(o),ink)}
+
+ drawTownMap(x-P.x*.164,y-P.y*.164,.164);
+ for(let o of [...sites,...posts,...chests,...monuments,...stations.filter(showStation)]){if(abs(o.x-P.x)>550||abs(o.y-P.y)>490||o.k==='quest'&&P.visited.includes(o.id))continue;
+ if(o.k==='chest'&&P.opened.includes(o.id))continue;diamond(x+(o.x-P.x)*.164,y+(o.y-P.y)*.164,o.k==='trial'||o.k==='quest'?6:o.k?4:6,o.k==='trial'?'#90eeff':o.k==='quest'?'#fa96ec':o.k?'#ffd16b':mapPoint(o),ink)}
  for(let e of mobs)if(e.health>0&&abs(e.x-P.x)<560&&abs(e.y-P.y)<480&&dist(e,P)<710)circle(x+(e.x-P.x)*.164,y+(e.y-P.y)*.164,e.boss?6:e.elite?4:3,e.elite?'#ffba48':'#ff513d',ink);
- diamond(x,y,6,'white',ink);ctx.restore();
+ circle(x,y,5,'white','#102338',2);ctx.restore();
  for(let o of (mark?[mark]:P.seals.length<3?shrines.slice(0,3).filter((s,i)=>!P.seals.includes(i)):P.won?[]:[shrines[3]])){
- let a=angle(P,o),d=min((r-5)/abs(cos(a)),(b-5)/abs(sin(a)),dist(P,o)*.164);diamond(x+cos(a)*d,y+sin(a)*d,7,mark?'#ffad23':mapPoint(o),ink)}
- center(mark?'Цель  '+round(dist(P,mark)/10)+' м':'Карта  [M]',x,y+b+12,15,sand,false,true);
- hot(x-r,y-b,2*r,2*b+27,()=>openTab('map'),'Карта мира [M]')
+ let a=angle(P,o),d=min(73,dist(P,o)*.164);diamond(x+cos(a)*d,y+sin(a)*d,7,mark?'#ffad23':mapPoint(o),ink)}
+ circle(x,y,r,null,'#9b815d',1);center('С',x,y-r-12,16,cream,true,true);
+ plate(x-84,y+r+11,168,30,'#07141ddb');center(mark?'Цель  '+round(dist(P,mark)/10)+' м':'Карта  [M]',x,y+r+27,16,sand,true,true);
+ hot(x-r,y-r,2*r,2*r+45,()=>openTab('map'),'Карта мира [M]')
 }
 function panel(w,h,heading,canClose=true){
  let x=W/2-w/2,y=H/2-h/2;
- rect(0,0,W,H,'#070914ae');iron(x,y,w,h,grad(0,y,0,y+h,'#202733','#0c131b','#161920'));plate(x+10,y+10,w-20,h-20,null,'#81718452',9);
+ rect(0,0,W,H,'#030910a6');plate(x,y,w,h,'#091820fa','#c29656',16);plate(x+6,y+6,w-12,h-12,null,'#785b3659',12);
  for(let d of [0,1])diamond(x+17+d*(w-34),y+h-17,4,sand);
- center(heading,W/2,y+48,32,sand,true,true,w-140);rule(W/2,y+80,w*.78);
+ center(heading,W/2,y+48,32,cream,true,true,w-140);rule(W/2,y+80,w*.78);
  if(canClose)button(x+w-65,y+21,39,36,'×',closePanel);
  return [x,y]
 }
 function heroPanel(){
- let [x,y]=panel(654,548,kit().name+'  ·  Уровень '+P.level),c=W/2;
- let title=kit().weapon+'   +'+P.blade;
- circle(x+111,y+168,67,'#21353a','#806642');glow(x+110,y+177,81,'#ffb55147');ctx.drawImage(actor(kit().art),x+111-134,y+27,268,248);
- text(title,x+216,y+112,23,sand,'left',true,true);
- text('Атака  '+(power()+(P.job===1?2+P.mind*2:0))+'     •     Сила умений  '+magic(),x+216,y+150,18);
- text('Здоровье  '+hpMax()+'     •     Мана  '+mpMax()+'     •     Броня  '+P.armor*10+'%',x+216,y+180,17);
- text('Монеты  '+P.gold+'     •     Зелья  '+P.potions+'     •     Опыт  '+P.xp+' / '+limit(),x+216,y+211,17,faint);
- rule(c,y+254,590);center('Свободные очки навыков   '+P.points,c,y+278,19,mint,true,true);
- for(let [i,[k,t,b]] of [['force','Сила','+5 к урону оружием'],['mind','Магия','+9 к силе умений, +14 маны'],['vital','Стойкость','+22 к здоровью']].entries()){
- let j=y+318+i*51;
+ let [x,y]=panel(724,664,kit().name+'  ·  Уровень '+P.level),c=W/2;
+ let title=(P.attire[0]<0?kit().weapon:pieceName(P.attire[0]))+'   +'+P.blade;
+ button(x+501,y+94,194,35,'Экипировка   [I]',()=>showGear());
+ circle(x+111,y+168,67,'#21353a','#806642');glow(x+110,y+177,81,'#ffb55147');if(P.aura)drawSigil(ctx,x+111,y+220,P.aura===7?1.98:2.15,P.aura,tick);
+ ctx.drawImage(wornActor(),x+111-134,y+27,268,248);
+ text(title,x+216,y+112,23,sand,'left',true,true,true,278);
+ text('Атака  '+attackPreview()+'    •    Сила умений  '+skillPreview()+'    •    Крит  '+statNumber(critRate())+'%',x+216,y+150,17,cream,'left',false,false,true,480);
+ text('Здоровье  '+hpMax()+'    •    Мана  '+mpMax()+'  (+'+statNumber(manaPerSec())+'/с)    •    Броня  '+armorPercent()+'%',x+216,y+175,17,cream,'left',false,false,true,480);
+ text('Бег  '+statNumber(runSpeed()/10)+' м/с    •    Рывок  '+statNumber(dashDelay())+' с    •    Получаемый урон  '+statNumber(damageTaken()*100)+'%',x+216,y+203,16,faint,'left',false,false,true,480);
+ text('Монеты  '+P.gold+'     •     Зелья  '+P.potions+'     •     Опыт  '+P.xp+' / '+limit(),x+216,y+231,16,faint,'left',false,false,true,480);
+ const sig=sigils[P.aura];
+ plate(x+31,y+261,662,67,'#0e2530',sig[2]+'9d');
+ circle(x+68,y+294,25,'#071821',sig[2]+'66');
+ if(P.aura)drawSigil(ctx,x+68,y+305,P.aura===7?.54:.63,P.aura,tick);
+ else diamond(x+68,y+294,10,null,faint);
+ text(sig[0],x+110,y+283,19,sig[2],'left',true,true);
+ text(P.aura?sig[5]+'    ·    '+sig[6]:'Выберите сияние в мастерской Торена.',x+110,y+309,16,cream,'left',false,false,true,563);
+ center('Свободные очки навыков   '+P.points,c,y+354,19,mint,true,true);
+ for(let [i,[k,t,b]] of [['force','Сила','+5 к урону оружием'],['mind','Магия','+9 к силе умений, +14 маны'],['vital','Стойкость','+22 к базовому здоровью']].entries()){
+ let j=y+394+i*51;
  text(t+'   '+P[k],x+44,j,20,sand,'left',true,true);text(b,x+207,j,16,cream);
- button(x+554,j-18,53,36,'+',()=>{if(P.points>0){P[k]++;P.points--;if(k==='vital')P.hp+=22;if(k==='mind')P.mp+=14;tone(360,650,.27);save()}},false,P.points<=0)
+ button(x+614,j-18,53,36,'+',()=>{if(P.points>0){const before=hpMax();P[k]++;P.points--;if(k==='vital')P.hp+=hpMax()-before;if(k==='mind')P.mp+=14;tone(360,650,.27);save()}},false,P.points<=0)
  }
- center('Сундуки  '+P.opened.length+' / '+chests.length+'     ◆     Побеждено врагов  '+(P.defeated+P.kills.length+P.hunts.length+P.seals.length+Number(P.won)),c,y+471,17,faint);
- center(P.rune===2?'Лунная руна даёт +20 маны':P.rune===1?'Лунная руна найдена. Вернитесь к Мире.':'Лунная руна ещё не найдена',c,y+504,17,P.rune===2?mint:sand,true)
+ center('Сундуки  '+P.opened.length+' / '+chests.length+'     ◆     Побеждено врагов  '+(P.defeated+P.kills.length+P.hunts.length+P.seals.length+Number(P.won)),c,y+547,17,faint);
+ center(P.rune===2?'Лунная руна даёт +20 маны':P.rune===1?'Лунная руна найдена. Вернитесь к Нэрис.':'Лунная руна ещё не найдена',c,y+580,17,P.rune===2?mint:sand,true);
+ const jobs=[];
+ if(P.lessons)jobs.push('Наставник   '+P.lessons);
+ if(P.sifting)jobs.push('Сборщик пыли   '+P.sifting);
+ if(P.survey.length)jobs.push('Тайники   '+P.survey.length);
+ center(jobs.join('   •   ')||'Заказы доступны у Торена и путевых огней',c,y+623,16,jobs.length?mint:faint,false,true,590)
 }
 function mapPanel(){
  if(P.arena)return retreatPanel();
@@ -340,7 +311,7 @@ function mapPanel(){
   if(over||pin&&dist(q,pin)<2){rect(t-4,yy-18,419,36,'#e8c17721');circle(a,b,16,null,col)}
   diamond(t+11,yy,6,col);text(q.name,t+30,yy,18,over?sand:cream,'left',true,true);
   if(i>=6||i>0&&i<5){let lv=i>=6?q.threat:storyLevels[i-1];text('Ур. '+lv,t+244,yy,16,done?mint:lv>P.level+5?'#ff9875':sand);
-  if(over){let ref=seeds.find(o=>o.boss&&(i>=6?o.hunt===q.id:o.hunt==null&&o.id===i-1)),s=monsterStats(ref);tooltip=foes[ref.t][0]+'   ·   Здоровье '+s.maxHp+'   ·   Базовый урон '+round(foes[ref.t][2]*s.strength)}
+  if(over){let ref=seeds.find(o=>o.boss&&(i>=6?o.hunt===q.id:o.hunt==null&&o.id===i-1)),s=monsterStats(ref);tooltip=foes[ref.t][0]+'   ·   Здоровье '+s.maxHp+'   ·   Урон '+round(foes[ref.t][2]*s.strength)+'   ·   После брони '+round(foes[ref.t][2]*s.strength*(1-armorPercent()/100))}
  }
   text(done?'Пройдено':round(dist(P,q)/10)+' м',t+405,yy,16,done?mint:faint,'right')
  }
@@ -352,6 +323,11 @@ function mapPanel(){
   diamond(a,b,10,ink,col);diamond(a,b,5,col);if(over)circle(a,b,14,null,cream);
   plate(labelX-68,labelY-10,136,20,'#0b131ed4','#13192588',4);
   center(h.name,labelX,labelY,14,over?cream:col,false,true,129)
+ }
+ for(let id of P.survey){
+  const o=chests[id],[a,b]=pos(o);
+  const over=hot(a-8,b-8,16,16,()=>{P.tracked=0;questTarget=null;mark={x:o.x,y:o.y,surveyId:id};tone(390,640,.2);save()},'Тайник   ·   '+round(dist(P,o)/10)+' м   ·   Щёлкните для метки');
+  circle(a,b,over?10:7,'#352009',sand);rect(a-4,b-3,8,6,'#e7ac3b');rect(a-4,b-1,8,1,'#704129');rect(a-1,b-1,2,2,cream)
  }
  if(pin){
   let [a,b]=pos(pin),d=b<j+35?1:-1;
@@ -370,44 +346,62 @@ function mapPanel(){
  let tip=inside(u,j,510,464)&&abs(mx)<WX&&abs(my)<WY?'Уровень обычных врагов в этой точке  ·  '+wildLevel(mx,my):P.tracked&&!mark?'Задание  ·  '+quests[P.tracked-1].name+'     ◆     '+(pin?round(dist(P,pin)/10)+' м':'Откройте журнал [F]'):'Синие ромбы обозначают путевые огни. Наведите курсор на карту, чтобы узнать уровень врагов.';
  center(tip,W/2,y+620,17,faint)
 }
-function shop(){
- let [x,y]=panel(635,458,'Кузнец Торен');
- center('У вас '+P.gold+' монет',W/2,y+114,21,sand,true,true);
- [['blade',kit().weapon+'  +'+P.blade,'+6 к урону оружием',36+45*P.blade],['armor','Доспехи  +'+P.armor,'Поглощение ещё 10% урона',48+45*P.armor],['potions','Зелья  ×'+P.potions,'Восстанавливает 56% здоровья',14]].forEach(([k,t,s,c],i)=>{
- let yy=y+164+i*83,limit=k!=='potions'&&P[k]>=4;
- text(t,x+47,yy,21,cream,'left',true,true);text(s,x+47,yy+26,16,faint);
- button(x+377,yy-12,213,49,limit?'Максимум':c+' монет',()=>{if(P.gold>=c&&!limit){P.gold-=c;P[k]++;tone(480,760,.21);save()}},false,limit||P.gold<c)
- });
- center('Монеты можно найти в сундуках и получить в бою.',W/2,y+408,16,faint)
-}
 function openTab(t){if(P?.arena&&t==='map')t='retreat';if(mode===t)return closePanel();if(!P||mode==='dead')return;if(t==='journal'){if(P.arena)return;selectQuest()}if(t==='talents')showNextTalents();transition(t);save()}
-function closePanel(){if(P?.arena&&mode==='win')return leaveCitadel();if(mode==='sound')return soundMenu();if(mode==='classes'||mode==='skills')return leavePicker();if(mode==='dead')return revive();if(mode==='help')return transition(prevMode);if(P)transition('play');else transition('title')}
+function closePanel(){if(mode==='inlays')return transition('gear');if(mode==='story')return finishPage49();if(mode==='gear'&&armConfirm){armConfirm=false;return}if(mode==='shop'&&shopConfirm){shopConfirm='';return}if(mode==='duelWin')return leaveDuel();if(P?.arena&&mode==='win')return leaveCitadel();if(mode==='sound')return soundMenu();if(mode==='classes'||mode==='skills')return leavePicker();if(mode==='dead')return revive();if(mode==='help')return transition(prevMode);if(P)transition('play');else transition('title')}
 function help(){prevMode=mode;transition('help')}
 function controls(){
  let [x,y]=panel(710,614,'Управление');
- let rows=[['WASD  /  Стрелки','Движение'],['ЛКМ','Идти, атаковать цель или подойти к предмету'],['Shift + ЛКМ  /  J','Удар в сторону курсора без перемещения'],['ПКМ  /  K','Первое выбранное умение'],['R  /  Пробел','Второе умение  /  Рывок с уклонением'],['Q  /  E','Выпить зелье  /  Взаимодействовать'],['M  /  I  /  B','Карта  /  Герой  /  Выбор умений'],['Колесо мыши','Приблизить или отдалить камеру'],['H / L / V / Esc','Бестиарий / Музыка / Звук / Меню']];
+ let rows=[['WASD  /  Стрелки','Движение'],['ЛКМ','Идти, атаковать цель или подойти к предмету'],['Shift + ЛКМ  /  J','Удар в сторону курсора без перемещения'],['ПКМ  /  K','Первое выбранное умение'],['R  /  Пробел','Второе умение  /  Рывок или пропуск диалога'],['Q  /  E','Выпить зелье  /  Взаимодействовать'],['M / I / B / U','Карта  /  Экипировка  /  Умения  /  Герой'],['Колесо мыши','Приблизить или отдалить камеру'],['H / L / V / Esc','Бестиарий / Музыка / Звук / Меню']];
  rows.forEach(([k,s],i)=>{let j=y+118+i*43;if(!(i%2))rect(x+31,j-19,648,40,'#e5ceae09');text(k,x+46,j,17,sand,'left',false,true);text(s,x+229,j,17,cream,'left',false,false,true,436)});
- center('F / Tab  ·  Задания        G  ·  Камни        T  ·  Таланты',W/2,y+507,18,mint,true,true);
+ center('C  ·  История      F / Tab  ·  Задания      G  ·  Камни      T  ·  Таланты',W/2,y+507,18,mint,true,true);
  button(W/2-127,y+544,254,44,'Вернуться',closePanel,true)
 }
+const dialoguePref='embers.dawn.dialogue.actions';
+let actionsOnly=false;
+try{actionsOnly=localStorage.getItem(dialoguePref)==='1'}catch{}
+function isVillager(){return ['sage','baker','mail','gift'].includes(mode)}
+function skipTalk(){
+ // Interaction credit and rune rewards are committed by use(). Never invoke
+ // an action button, spend currency or answer the final call on skip.
+ if(mode!=='story'&&!isVillager())return;
+ buttons=[];
+ closePanel()
+}
+function toggleSpeech(){
+ actionsOnly=!actionsOnly;buttons=[];
+ try{localStorage.setItem(dialoguePref,actionsOnly?'1':'0')}catch{}
+}
+function speechBar(x,y,w){
+ const a=x+39,b=y+19,on=hot(a,y,270,38,toggleSpeech,actionsOnly?'Снова показывать реплики жителей':'Скрыть текст во всех беседах с жителями');
+ line(x+32,y-12,x+w-32,y-12,'#886b4199');
+ plate(a,b-10,21,21,actionsOnly?'#193c39':'#0c1622',on?cream:actionsOnly?mint:lineCol,4);
+ if(actionsOnly){line(a+4,b,a+9,b+5,mint,2.5);line(a+9,b+5,a+17,b-5,mint,2.5)}
+ text('Только действия',a+33,b+1,17,on?cream:actionsOnly?mint:faint,'left',false,true);
+ button(x+w-289,y,250,38,actionsOnly?'Закрыть  [Пробел]':'Пропустить  [Пробел]',skipTalk)
+}
 function message(heading,lines,action,label,extra=null,label2=''){
- let h=284+lines.length*29,[x,y]=panel(686,h,heading,mode!=='dead'),c=W/2;
+ const talk=isVillager(),brief=talk&&actionsOnly;
+ if(brief)lines=mode==='gift'?lines.slice(-1):[];
+ const h=284+lines.length*29+(talk?56:0)-(talk&&!extra?60:0)-(brief?32:0);
+ const [x,y]=panel(686,h,heading,mode!=='dead'),c=W/2;
  for(let i=0;i<lines.length;i++)center(lines[i],c,y+124+i*30,20,cream,true,false,615);
- button(c-174,y+h-139,348,48,label,action,true);
- if(extra)button(c-174,y+h-79,348,44,label2,extra);
- else rule(c,y+h-54,280)
+ const bottom=y+h-(talk?42:0);
+ button(c-174,bottom-139+(talk&&!extra?60:0),348,48,label,action,true);
+ if(extra)button(c-174,bottom-79,348,44,label2,extra);
+ if(talk)speechBar(x,y+h-56,686);
+ else if(!extra)rule(c,y+h-54,280)
 }
 function dialogue(){
+ if(mode==='story')return storyPanel();
+ if(mode==='rope'||mode==='answer')return callPanel();
+ if(mode==='baker'||mode==='mail')return people49();
+ if(P?.duel&&['retreat','duelWin','dead'].includes(mode))return duelPanel();
  if(mode==='gate')gatePanel();
  else if(mode==='retreat')retreatPanel();
- else if(mode==='sage'){
- let lines=P.won?['Солнце снова восходит за Лазурными скалами.','Я думала, мы уже забыли цвет рассвета.']:['Громокрыл унёс солнце в Небесную цитадель.','Победи стражей рощи, скал и дола. Их уровни — 20, 40 и 60.','Три осколка откроют Врата грозы на севере.'];
- if(P.rune===0)lines=lines.concat(['В часовне на юго-западе осталась лунная руна.','Принеси её мне, и я увеличу твой запас маны.']);
- let dest=shrines.find((s,i)=>!P.seals.includes(i));
- message('Мира  ·  Хранительница',lines,()=>{if(!P.won&&!P.tracked)mark={...dest};closePanel()},P.tracked?'Вернуться к заданию':P.won?'До встречи':(P.seals.length===3?'Отметить врата':'Отметить путь к стражу'),P.rune===0?()=>{mark={...ruin};closePanel()}:null,'Отметить часовню')
- }else if(mode==='gift')message('Серебро луны',['Руна всё ещё отзывается на свет. Теперь её сила твоя.','+20 к запасу маны, +65 монет и +60 опыта.'],closePanel,'Забрать награду');
- else if(mode==='dead')message('Огонь ещё горит',[P.arena?'Врата грозы ждут вас. Попытку можно повторить.':'Вернитесь к костру в Тихом стане.','Все предметы, навыки и осколки останутся с вами.'],revive,'Возродиться');
- else if(mode==='win')message('Первый рассвет',['Громокрыл повержен. Свет вернулся в долину.','Три осколка снова стали солнцем.','Уровень '+P.level+'   ◆   Побеждено врагов  '+(P.defeated+P.kills.length+P.hunts.length+4)+'   ◆   Сундуков  '+P.opened.length+' / '+chests.length],closePanel,'Исследовать мир',backTitle,'Главное меню');
+ else if(mode==='sage')keeperDialogue();
+ else if(mode==='gift')message('Серебро луны',['Руна всё ещё отзывается на свет. Теперь её сила твоя.','+20 к запасу маны, +65 монет и +60 опыта.'],closePanel,'Награда получена');
+ else if(mode==='dead')message('Огонь ещё горит',[P.arena?'Врата грозы ждут вас. Попытку можно повторить.':'Вернитесь к костру в Звонцах.','Все предметы, навыки и осколки останутся с вами.'],revive,'Возродиться');
+ else if(mode==='win')message('Первый рассвет',P.answer?['Громокрыл повержен. Свет вернулся в долину.',stoneLabel(stoneLast)]:['Громокрыл сжал в когтях шесть оборванных жил.', 'Он спрятал солнце, чтобы колокол больше никого не забрал.','Снимаю перемычку. Теперь по линии пойдёт только голос.','Эвелин ждёт меня у деревенского колокола.',stoneLabel(stoneLast),'Уровень '+P.level+'   ◆   Побеждено врагов  '+(P.defeated+P.kills.length+P.hunts.length+4)+'   ◆   Сундуков  '+P.opened.length+' / '+chests.length],P.answer?closePanel:homecoming,P.answer?'Исследовать мир':'Вернуться в Звонцы',P.answer?backTitle:closePanel,P.answer?'Главное меню':'Выйти к воротам');
  else if(mode==='camp')campMenu();
  else if(mode==='cycle')message('Новая охота',['Все обычные отряды и элита вернутся в мир.','У врагов вырастут здоровье и урон. Добыча станет ценнее.','Боссы, задания, предметы и уровень сохранятся.'],newCycle,'Начать охоту',()=>transition('camp'),'Отмена')
 }
@@ -418,20 +412,20 @@ function pause(){
 }
 
 function exportSave(){
- let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([snapshot()],{type:'application/json'}));a.download='Zarya-level-'+P.level+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+ let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([snapshot()],{type:'application/json'}));a.download='Zarya-4.11-level-'+P.level+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
 }
 function importSave(){let el=document.getElementById('load');el.value='';el.click()}
 document.getElementById('load').addEventListener('change',async e=>{
  let f=e.target.files[0];if(!f)return;
  try{if(f.size>200000)throw Error();let o=recover(JSON.parse(await f.text()));start(o);notifyHero('Сохранение загружено')}
- catch{importErr='Не удалось прочитать файл сохранения'}
+ catch(err){importErr=err.message==='oldVersion'?'Нужен файл сохранения из версий 4.9–4.11.':'Не удалось прочитать файл сохранения'}
 });
 function draw(){
  buttons=[];tooltip='';ctx.setTransform(S,0,0,S,0,0);ctx.imageSmoothingEnabled=false;
  hover=mode==='play'?pointClick():null;
  renderWorld(!P);
  switch(mode){
- case 'journal':journalPanel();break;case 'sound':soundPanel();break;case 'talents':talentPage();break;case 'gems':gemPage();break;case 'title':title();break;case 'classes':classCards();break;case 'guide':fieldGuide();break;case 'skills':skillCards();break;case 'help':controls();break;case 'play':hud();break;case 'map':mapPanel();break;case 'hero':heroPanel();break;case 'shop':shop();break;case 'pause':pause();break;default:dialogue()
+ case 'inlays':inlayPanel();break;case 'gear':gearPanel();break;case 'puzzle':puzzlePanel();break;case 'journal':journalPanel();break;case 'sound':soundPanel();break;case 'talents':talentPage();break;case 'gems':gemPage();break;case 'title':title();break;case 'classes':classCards();break;case 'guide':fieldGuide();break;case 'skills':skillCards();break;case 'help':controls();break;case 'play':hud();break;case 'map':mapPanel();break;case 'hero':heroPanel();break;case 'shop':shop();break;case 'pause':pause();break;default:dialogue()
  }
  if(tooltip){let w=min(W-20,tooltip.length*8.8+30),x=clamp(mouse.x-w/2,10,W-w-10),y=mouse.y<80?mouse.y+40:mouse.y-49;
  plate(x,y,w,34,'#0d1922f5');center(tooltip,x+w/2,y+17,15,cream,false,false,w-12)}
@@ -455,9 +449,11 @@ if(window.requestIdleCallback)requestIdleCallback(warmTiles);
 function loop(ts){
  if(ts>lastStamp&&ts-lastStamp<(mode==='play'?6:mode==='title'?15:32)){requestAnimationFrame(loop);return}
  let dt=min(.1,max(0,(ts-lastStamp)*.001));lastStamp=ts;
+ if(mode==='shop')shopClock+=dt;
+ if(mode==='story')bookTime+=dt;
  if(mode==='play'){
  let count=max(1,Math.ceil(dt*90));for(let i=0;i<count&&mode==='play';i++)update(dt/count);
- }else if(mode==='title')tick+=dt;
+ }else if(mode==='title')tick+=dt;else if(mode==='puzzle')updatePuzzle(dt);
  draw();requestAnimationFrame(loop)
 }
 function pointer(e){let b=cv.getBoundingClientRect();mouse.x=(e.clientX-b.left)/b.width*W;mouse.y=(e.clientY-b.top)/b.height*H}
@@ -479,6 +475,16 @@ window.addEventListener('keydown',e=>{
  if(k==='KeyV')return toggleMusic();
  if(k==='KeyL'&&['title','pause','play','sound'].includes(mode))return soundMenu();
  if(k==='Escape'){if(mode==='title'){askNew=false;return}if(mode==='play')openTab('pause');else closePanel();return}
+ if(k==='Space'&&(isVillager()||mode==='story'))return skipTalk();
+ if(['story','rope','answer'].includes(mode))return storyKeys(k);
+ if(k==='KeyC'&&mode==='gate'&&P.seals.length===3)return readPage('truth');
+ if(k==='KeyC'&&mode==='play'&&!P.arena)return readPage();
+ if(mode==='inlays')return inlayKey(k);
+ if(k==='KeyI'&&['play','hero','gear','gems','shop'].includes(mode))return showGear();
+ if(k==='KeyU'&&mode==='gear')return openTab('hero');
+ if(mode==='gear')return gearKey(k);
+ if(mode==='shop'){marketKey(k);return}
+ if(mode==='puzzle'){puzzleKey(k);return}
  if(mode==='title'){if(k==='Enter'&&!askNew)newOrResume();return}
  if(mode==='classes'){if(/^Digit[123]$/.test(k))chooseJob(+k[5]-1);if(k==='Enter')chooseJob(pickJob);return}
  if(mode==='skills'){if(k==='Enter'||k==='KeyB'&&pickFrom==='play')acceptSkills();return}
@@ -493,6 +499,7 @@ window.addEventListener('keydown',e=>{
   return openTab('map')
  }
  if(k==='KeyG'&&(mode==='play'||mode==='gems'))return gemOpen();
+ if(mode==='guide'&&['ArrowLeft','ArrowRight'].includes(k)){guidePage=(guidePage+(k==='ArrowRight'?1:2))%3;return}
  if(mode==='talents'&&['ArrowRight','ArrowLeft'].includes(k)){masteryPage=(masteryPage+(k==='ArrowRight'?1:2))%3;return}
  if(mode==='gems'&&['ArrowRight','ArrowLeft'].includes(k)){stonePage=1-stonePage;return}
  if(k==='KeyT'&&(mode==='play'||mode==='talents'))return openTab('talents');
@@ -500,8 +507,9 @@ window.addEventListener('keydown',e=>{
  if(k==='Enter'&&mode==='dead'){revive();return}
  if(k==='KeyM'&&(mode==='play'||mode==='map'||mode==='retreat'))return openTab('map');
  if(k==='KeyH'&&(mode==='play'||mode==='guide'))return openTab('guide');
- if(k==='KeyI'&&(mode==='play'||mode==='hero'))return openTab('hero');
+ if(k==='KeyU'&&(mode==='play'||mode==='hero'))return openTab('hero');
  if(mode!=='play')return;
+ if(k==='KeyX'&&trial)return stopTrial('Попытка прервана. Вернитесь к началу');
  keys[k]=true;
  if(k==='Space')dash();if(k==='KeyR')nova();if(k==='KeyE')use();if(k==='KeyQ')potion();if(k==='KeyJ')strike(aim());if(k==='KeyK')cast()
 });

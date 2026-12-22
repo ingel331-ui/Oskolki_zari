@@ -15,7 +15,7 @@ function assignAbility(id,slot){
  draftSkills[pos]=id;tone(520,750,.13)
 }
 function acceptSkills(){
- if(pickFrom==='title')start({...fresh(pickJob),loadout:draftSkills.slice()});
+ if(pickFrom==='title'){start({...fresh(pickJob),loadout:draftSkills.slice()});readPage('night',true)}
  else changeJob(pickJob,draftSkills);
  tone(385,686,.34);if(pickFrom!=='title')notifyHero(kit().name+'    •    '+equipped(0)[1]+'   /   '+equipped(1)[1])
 }
@@ -83,15 +83,42 @@ const almanac=[
  ['wisp','Кружит и стреляет. Меняйте направление.'],
  ['mage','Бьёт тремя снарядами. Ищите просвет между ними.']
 ];
+
+let guidePage=0;
 function fieldGuide(){
- let [x,y]=panel(1090,660,'Бестиарий');
- center('Золотая корона отмечает элитного врага. Он ускоряет ближайших союзников.',W/2,y+106,17,sand);
- [...almanac,...extraGuide].forEach(([id,tip],i)=>{
-  let l=x+32+i%2*518,t=y+127+floor(i/2)*67;
-  plate(l,t,508,62,'#10232c','#33444a',7);
-  circle(l+46,t+31,26,'#08161f','#806648');ctx.drawImage(actor(id),l+3,t-15-(['spider','hound','fang'].includes(id)?10:0),86,81);
-  text(foes[id][0],l+85,t+19,19,cream,'left',true,true);
-  text(tip,l+85,t+44,15,faint,'left',false,false,true,398)
- });
- center(P.arena?'Атакуйте Громокрыла во время перегрева. Он получает на 18% больше урона.':'Уходите с цветных полос. В бою с боссом между приёмами зелья проходит 4 с.',W/2,y+614,17,sand);
+ const [x,y]=panel(1090,660,'Бестиарий');
+ const all=[...almanac,...extraGuide],wolves=[...all.filter(([t])=>isWolf(t)),...Object.entries(packTypes).map(([id,f])=>[id,f[6]])];
+ button(x+45,y+26,202,37,'Противники',()=>guidePage=0,guidePage===0);
+ for(let k=1;k<=2;k++)button(x+704+(k-1)*151,y+26,145,37,k===1?'Волки   I':'Волки   II',()=>guidePage=k,guidePage===k);
+ if(guidePage){
+  center('Волки   ·   14 видов       ◆       Бирюзовый ромб отмечает побеждённые виды.',W/2,y+109,17,sand);
+  const wins=new Set([...P.history,...P.kills]);
+  const seen=new Set(seeds.filter(s=>isWolf(s.t)&&wins.has(s.id)).map(s=>s.t));
+  wolves.slice((guidePage-1)*7,guidePage*7).forEach(([id,tip],i)=>{
+   const left=x+34+(i%2)*516,top=y+137+floor(i/2)*113,c=wolfCoats[id]?.[4]||'#faa35c';
+   plate(left,top,505,103,grad(left,top,left+460,top,'#162f3b','#0b1923'),c+'85');
+   glow(left+65,top+53,62,c+'29');
+   circle(left+65,top+51,43,'#0718246b',c+'96');
+   ctx.drawImage(actor(id),left-12,top-49,154,143);
+   if(seen.has(id))diamond(left+477,top+27,7,mint);
+   text(foes[id][0],left+126,top+31,21,c,'left',true,true,true,350);
+   text(tip,left+126,top+66,16,cream,'left',false,false,true,358)
+  });
+  const u=x+550,t=y+476;
+  plate(u,t,505,103,'#31251a9c','#a17c47');
+  text('Следопыту',u+24,t+27,19,sand,'left',true,true);
+  text(guidePage===2?'Белое кольцо вокруг Камнеспина означает защиту.':'Деревья и скалы задерживают стрелы и магию.',u+24,t+56,16,cream);
+  text(guidePage===2?'Уйдите внутрь зелёного круга Звонаря.':'Волки обойдут укрытие. Оставьте место для рывка.',u+24,t+79,16,cream);
+ }else{
+  center('Золотая корона отмечает элитного врага. Он ускоряет ближайших союзников.',W/2,y+106,17,sand);
+  all.forEach(([id,tip],i)=>{
+   let l=x+32+i%2*518,t=y+127+floor(i/2)*67;
+   plate(l,t,508,62,'#10232c','#33444a',7);
+   circle(l+46,t+31,26,'#08161f','#806648');
+   ctx.drawImage(actor(id),l+3,t-21-(id==='spider'||isWolf(id)?7:0),86,81);
+   text(foes[id][0],l+85,t+19,19,cream,'left',true,true);
+   text(tip,l+85,t+44,15,faint,'left',false,false,true,398)
+  })
+ }
+ center('←   →     Сменить раздел                 H     Закрыть бестиарий',W/2,y+616,17,sand)
 }

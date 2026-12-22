@@ -16,7 +16,7 @@ const runestones=[
 ];
 const unlocks=[2,5,8];
 const pathsOfPower=[
- [['Точный глаз','Шанс критического удара 23%'],['Закалка','Входящий урон снижен на 13%'],['Поток','Мана восстанавливается на 4 ед./с быстрее']],
+ [['Точный глаз','Шанс крита +11 п. п.'],['Закалка','Входящий урон снижен на 13%'],['Поток','Мана восстанавливается на 4 ед./с быстрее']],
  [['Трофей','Убийство лечит на 4 ед.'],['Мираж','У рывка дольше защита и короче откат'],['Огранщик','За каждый выпавший камень +1 пыль']],
  [['Приговор','Урон +40% по целям со здоровьем ниже 35%'],['Сталь','Сила оружия +14'],['Мастер рун','Урон всех умений +22%']]
 ];
@@ -120,6 +120,8 @@ function weaponCombo(){
  if(trained(60))addBarrier(3)
 }
 function weaponHit(e,d){
+ if(inSanctuary())return;
+ d*=auraFactor('weapon')*gearFactor('weapon');
  if(trained(10))d*=1.15;
  if(trained(70)&&(e.boss||e.elite))d*=1.15;
  if(trained(90)&&e.health<e.maxHp*.5)d*=1.18;
@@ -130,7 +132,7 @@ function newJournal(){
  mastery:Array(30).fill(-1),dust:0,gemCount:0,pity:0,cycle:0,defeated:0,hunts:[]}
 }
 function readJournal(n,o){
- if(o.v!==4)return;
+ if(o.v!==49)return;
  for(let i=0;i<n.grades.length;i++)if(Number.isInteger(o.grades?.[i]))n.grades[i]=clamp(o.grades[i],n.grades[i],4);
  for(let j=0;j<3;j++){
   let seen=new Set();
@@ -155,12 +157,13 @@ function craftRune(slot){
   if(supportFor(P.job,i))s[i]=supportValue(i)
  }
  let perks=masteryLevels.filter(lv=>focused(lv,slot));
- return {s,perks,first:true,scale:(1+cuts[P.grades[gemIndex(slot)]]/100)*(1+s[0]/100)*(talent(2,2)?1.22:1)}
+ return {slot,s,perks,first:true,scale:(1+cuts[P.grades[gemIndex(slot)]]/100)*(1+s[0]/100)*(talent(2,2)?1.22:1)}
 }
 function equipped(slot){
  let spec=currentSkill(slot).slice(),{s}=craftRune(slot);
  spec[2]=Math.ceil(spec[2]*(1-s[2]/100)*(focused(20,slot)?.82:1));
- spec[3]=round(spec[3]/(1+s[1]/100)/(focused(30,slot)?1.12:1)*100)/100;
+ spec[2]=round(spec[2]*(1-P.stoneBonus[6]/100)*100)/100;
+ spec[3]=round(spec[3]/(1+s[1]/100)/(focused(30,slot)?1.12:1)*(1-P.stoneBonus[1]/100)*100)/100;
  return spec
 }
 let gemFX=[],recentGem=[],gemSide=0,pickSocket=0,focusStone=-1,stonePage=0;
@@ -200,20 +203,27 @@ function gemReward(e){
  let quality=stoneRoll(e,idx>=18,minimum);
  P.gemCount++;P.pity=0;
  let previous=P.grades[idx],dust=(previous>=0?[1,2,4,8,16][min(quality,previous)]:0)+(talent(1,2)?1:0);
+ if(P.sifting>0){P.sifting--;dust+=2;if(!P.sifting)notifyHero('Заказ «Сборщик пыли» завершён')}
  P.grades[idx]=max(quality,previous);P.dust+=dust;
  let col=jewelColors[quality],tag=previous<0?'Новый':previous<quality?'Улучшен':'Повтор';
  recentGem.unshift({idx,quality,dust,tag,life:4.4});recentGem.length=min(3,recentGem.length);
  gemFX.push({x:e.x,y:e.y,life:1.25,quality,idx});effect('wave',e.x,e.y,col,.41,0,33);tone(499+quality*90,910+quality*170,.36,.04)
 }
+// Resolve at impact so summoned allies and lingering effects always use
+// the equipped sigil. Secondary hits receive the modifier only once.
+function skillHit(e,d,stun=0,crit=0,slot=-1){
+ hurt(e,d*auraFactor('spell')*gearFactor('spell')*stoneDamage(slot,e),stun,crit+P.stoneBonus[3]/100)
+}
 function tickGems(dt){
  for(let r of recentGem)r.life-=dt;
  recentGem=recentGem.filter(r=>r.life>0);for(let q of gemFX)q.life-=dt;gemFX=gemFX.filter(q=>q.life>0);
  for(let e of mobs)if(e.burn>0&&e.health>0){
-  e.burn-=dt;if((e.ember-=dt)<=0){e.ember=.5;hurt(e,e.burnPower);blast(e,'#ff6831',3)}
+  e.burn-=dt;if((e.ember-=dt)<=0){e.ember=.5;skillHit(e,e.burnPower,0,0,e.burnSlot);blast(e,'#ff6831',3)}
  }
 }
 function gemHit(e,d,stun=0,m){
- if(!m||e.health<=0||e.airborne)return hurt(e,d,stun);
+ if(inSanctuary())return;
+ if(!m||m.echo||e.health<=0||e.airborne)return skillHit(e,d,stun,0,m?.slot);
  let s=m.s,first=m.first,skill=lv=>m.perks.includes(lv);
  // The rune is shared by all hits, summons and delayed effects of one cast.
  m.first=false;
@@ -237,21 +247,21 @@ function gemHit(e,d,stun=0,m){
  if(s[20]&&dist(P,e)>=130)bonus+=s[20];
  if(e.health>e.maxHp*.70)bonus+=s[23];
  d*=1+bonus/100;
- if(s[6]){e.burn=2;e.ember=.48;e.burnPower=max(1,s[6]*d/400)}
- hurt(e,d,max(stun,s[7]*.01),s[11]*.01+(skill(50)?.1:0));
+ if(s[6]){e.burnSlot=m.slot;e.burn=2;e.ember=.48;e.burnPower=max(1,s[6]*d/400)}
+ skillHit(e,d,max(stun,s[7]*.01),s[11]*.01+(skill(50)?.1:0),m.slot);
  if(first&&s[19]&&e.health>0)
-  projectile(P,angle(P,e),363,d*s[19]*.01,'#90f1eb',1.55,'soul',{follow:e});
+  projectile(P,angle(P,e),363,d*s[19]*.01,'#90f1eb',1.55,'soul',{follow:e,rune:{slot:m.slot,echo:true}});
  if(first&&s[13]){
   effect('wave',e.x,e.y,'#ffbf69',.32,0,93);
-  for(let q of nearEnemies(e,93))if(q!==e)hurt(q,d*s[13]/100)
+  for(let q of accessibleEnemies(e,93))if(q!==e)skillHit(q,d*s[13]/100,0,0,m.slot)
  }
  if(s[4]||first&&s[22]){
-  let group=nearEnemies(e,first&&s[22]?156:121).filter(q=>q!==e&&!q.airborne);
+  let group=accessibleEnemies(e,first&&s[22]?156:121).filter(q=>q!==e&&!q.airborne);
   if(s[4]&&group[0]&&dist(group[0],e)<121){
-   const q=group[0];effect('arc',e.x,e.y,'#71dbff',.19,angle(e,q),dist(e,q));hurt(q,d*s[4]*.01)
+   const q=group[0];effect('arc',e.x,e.y,'#71dbff',.19,angle(e,q),dist(e,q));skillHit(q,d*s[4]*.01,0,0,m.slot)
   }
   if(first&&s[22])for(let q of group.filter(v=>v.health>0).slice(0,2)){
-   effect('arc',e.x,e.y,'#8effb6',.24,angle(e,q),dist(e,q));hurt(q,d*s[22]*.01)
+   effect('arc',e.x,e.y,'#8effb6',.24,angle(e,q),dist(e,q));skillHit(q,d*s[22]*.01,0,0,m.slot)
   }
  }
 }
@@ -263,6 +273,7 @@ function castExtra(id,a,x,y,dmg,rune,victim){
  if(id==='fault'){
   for(let j=0;j<(strong?4:3);j++){
    let d=44+64*j,p={x:P.x+cos(a)*d,y:P.y+sin(a)*d},r=wide?69:55;
+   if(!clearWay(P,p))break;
    aftershock(p,r,dmg*1.28,.16+j*.2,rune,'#ffad46');
    if(master)aftershock(p,r,dmg*.64,.68+j*.2,rune,'#ff6938')
   }
@@ -274,16 +285,16 @@ function castExtra(id,a,x,y,dmg,rune,victim){
   }
  }else if(id==='plague'){
   placeField('plague',x,y,wide?99:79,strong?5:3.8,master?.62/1.5:.62,dmg*.48,'#a1ff69');
-  let f=fields[fields.length-1];f.follow=victim||nearEnemies({x,y},90)[0];f.rune=rune
+  let f=fields[fields.length-1];f.follow=victim||accessibleEnemies({x,y},90)[0];f.rune=rune
  }else if(id==='requiem'){
   for(let s of [P,...allies]){
    let r=wide?170:136,hit=dmg*(s===P?1.62:.81);
    effect('wave',s.x,s.y,'#b791ff',.53,0,r);
-   for(let e of nearEnemies(s,r))gemHit(e,hit,strong?.99:.49,rune);
+   for(let e of accessibleEnemies(s,r))gemHit(e,hit,strong?.99:.49,rune);
    if(master)aftershock(s,r,hit*.55,.46,rune,'#b791ff')
   }
  }else if(id==='flock'){
-  let flock=nearEnemies(P,310).slice(0,wide?7:5);
+  let flock=accessibleEnemies(P,310).slice(0,wide?7:5);
   for(let e of flock)for(let extra=0;extra<(master?2:1);extra++)
    projectile(P,angle(P,e),(strong?525:389)*(extra?.76:1),dmg*1.42*(master?.8:1),'#a9ffe1',1.55,'arrow',{rune,follow:e})
  }else if(id==='sun'){
@@ -356,8 +367,8 @@ function gemPage(){
   hot(u,v,496,179,()=>{gemSide=a;pickSocket=0;focusStone=id});
   jewel(u+54,v+52,35,id,q);
   text((a?'R':'ПКМ')+'   ·   '+s[1],u+104,v+30,22,c,'left',true,true,true,365);
-  text(rarity[q]+'    ·    '+s[2]+' маны    ·    '+s[3]+' с',u+104,v+60,16,cream);
-  text('Урон  +'+round(100*(r.scale-1))+'%',u+104,v+86,16,mint);
+  text(rarity[q]+'    ·    '+statNumber(s[2])+' маны    ·    '+statNumber(s[3])+' с',u+104,v+60,16,cream);
+  text('Урон  +'+round(100*(r.scale*auraFactor('spell')*gearFactor('spell')*auraFactor('out')*stoneDamage(a)-1))+'%',u+104,v+86,16,mint);
   for(let i=0;i<3;i++){
    let locked=P.level<socketLevels[i],idx=P.links[socketIndex(j,a,i)],sel=a===gemSide&&i===pickSocket,w=u+17+i*156,z=v+130;
    if(!locked)hot(w,z-22,148,54,()=>{gemSide=a;pickSocket=i;focusStone=idx<0?id:18+idx;if(idx>=0)stonePage=idx<8?0:1});
@@ -385,7 +396,7 @@ function gemPage(){
  text(id<18?'Бонус камня к урону  +'+cuts[q]+'%':describeSupport(id-18),x+429,y+565,16,cream,'left',false,false,true,358);
  polishButton(id,x+823,y+548,254);
  button(x+36,y+605,255,40,'Умения  [B]',()=>beginPicking('play'));
- center('Лучший камень остаётся, лишний даёт пыль.',W/2,y+626,16,faint);
+ button(W/2-188,y+605,376,40,'Камни боссов   ·   Экипировка  [I]',()=>showGear());
  button(x+840,y+605,253,40,'В бой  [G]',closePanel,true)
 }
 function describeSupport(i,brief=false){

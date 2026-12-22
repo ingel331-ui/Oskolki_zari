@@ -1,13 +1,13 @@
 'use strict';
 // The journal derives progress from the same permanent IDs as world generation.
 // A kill is credited only once, even if a later hunt revives that enemy.
-const chapters=['Тихий стан','Долина','Пограничье','Дальние земли','Три печати'];
+const chapters=['Звонцы','Долина','Пограничье','Дальние земли','Три печати','Загадки','Тропы','Дозор'];
 function buildQuests(){
  const list=[];
  function task(level,name,place,story,...goals){
   let id=list.length,tier=floor(id/4);
-  list.push({id,level,name,place,story,goals,xp:round(nextLevelCost(level)*[.66,.73,.85,1,1.15][tier]/5)*5,
-    gold:25+level*2,dust:[1,3,5,8,12][tier]})
+  list.push({id,level,name,place,story,goals,xp:round(nextLevelCost(level)*[.66,.73,.85,1,1.15,.55,.66,.87][tier]/5)*5,
+    gold:25+level*2,dust:[1,3,5,8,12,2,4,7][tier]})
  }
  const goal=(label,kind,objects,need=objects.length)=>({label,kind,objects,need});
  const find=(label,...ids)=>goal(label,'visited',ids.map(i=>monuments[i]));
@@ -17,34 +17,34 @@ function buildQuests(){
  const elite=i=>(s,b)=>b===i&&s.elite;
  const supplies=(label,n,b)=>goal(label,'opened',chests.filter(p=>p.b===b),n);
  const flowers=(label,n,where)=>goal(label,'plants',herbs.filter(where),n);
- task(1,'Сборы в дорогу','Мира  ·  Тихий стан',
-  ['Мира оставила для вас дорожный сундук.','Поговорите с ней и заберите припасы у восточной тропы.'],
-  goal('Поговорить с Мирой','talk',[points.find(p=>p.k==='sage')]),goal('Открыть сундук в лагере','opened',[chests[0]]));
- task(3,'Сорванная почта','Торен  ·  Почтовый тракт',
-  ['Гонец бросил обе сумки, уходя от погони.','Одна лежит на западном тракте, вторая у восточной развилки.'],
+ task(1,'Голос из кабины','Нэрис  ·  Звонцы',
+  ['Нэрис нашла вас под звонницей. Узнайте, что она слышала,','и заберите припасы у восточной тропы.'],
+  goal('Поговорить с Нэрис','talk',[points.find(p=>p.k==='sage')]),goal('Открыть сундук в деревне','opened',[chests[0]]));
+ task(3,'Сорванная почта','Савва  ·  Почтовый тракт',
+  ['В сумке гонца письмо на ваш домашний адрес. Ищите','на западном тракте и у развилки на востоке. Прочтите в [C].'],
   find('Вернуть депеши с двух дорог',0,1));
- task(5,'Травы для раненых','Мира  ·  Окрестности стана',
-  ['В лазарете закончилась мазь. Найдите златоцвет','в пределах ста метров от лагеря. Зелья останутся у вас.'],
-  flowers('Собрать златоцвет у лагеря',3,s=>dist(camp,s)<1000));
- task(7,'Снять осаду','Торен  ·  Окрестности стана',
-  ['Беженцы ночуют в лесу и боятся выйти на дорогу.','Разбейте отряды в радиусе 80 метров от костра.'],
-  slay('Победить врагов у Тихого стана',9,s=>dist(camp,s)<800));
- task(13,'Потерянный дозор','Мира  ·  Сумеречный дол',
+ task(5,'Травы для раненых','Нэрис  ·  Окрестности Звонцов',
+  ['В лазарете закончилась мазь. Найдите златоцвет','в пределах ста метров от деревни. Зелья останутся у вас.'],
+  flowers('Собрать златоцвет у деревни',3,s=>dist(camp,s)<1000));
+ task(7,'Снять осаду','Яна  ·  Окрестности Звонцов',
+  ['Яна печёт хлеб для беженцев. Расчистите им путь.','Разбейте отряды в радиусе 80 метров от костра.'],
+  slay('Победить врагов у Звонцов',9,s=>dist(camp,s)<800));
+ task(13,'Потерянный дозор','Нэрис  ·  Сумеречный дол',
   ['У развилки остался только пустой плащ. По запискам','дозорных можно восстановить их путь к часовне.'],
   find('Собрать записки дозорных',5,6),slay('Прогнать врагов из дола',8,region(3)));
- task(16,'Смола и пепел','Мира  ·  Янтарная роща',
+ task(16,'Смола и пепел','Нэрис  ·  Янтарная роща',
   ['Пепел забил резьбу на двух камнях рощи.','Очистите оба и избавьтесь от тех, кто стережёт тропы.'],
   find('Очистить обелиски',2,3),slay('Разбить отряды в роще',10,region(1)));
  task(19,'Ледяной караван','Торен  ·  Лазурные скалы',
   ['Караван с инструментами замёрз на перевале.','Найдите ключ в снегу и обыщите сундуки на скалах.'],
   find('Найти ключ каравана',4),supplies('Открыть сундуки на скалах',2,2));
- task(23,'Огни перевала','Мира  ·  Северный тракт',
+ task(23,'Огни перевала','Нэрис  ·  Северный тракт',
   ['Ночью через перевал пойдут люди. Зажгите три огня','на подступах к Вратам грозы и очистите дорогу.'],
   find('Зажечь сигнальные огни',7,8,9),slay('Победить врагов в землях Врат',8,region(4)));
  task(39,'Гул под скалой','Торен  ·  Южные утёсы',
   ['Под ногами гудит пустота. Заглушите зов Грозовиков','и позвоните в оба колокола над обрывом.'],
   slay('Уничтожить Грозовиков на утёсах',4,region(7,'seer')),find('Позвонить в колокола',13,14));
- task(44,'Болотная лихорадка','Мира  ·  Топи Эльна',
+ task(44,'Болотная лихорадка','Нэрис  ·  Топи Эльна',
   ['Шаманы отравили западный источник. Снимите порчу','с двух камней, пока она не добралась до колодцев.'],
   slay('Победить шаманов в топях',5,region(5,'shaman')),find('Очистить камни источника',10,11));
  task(49,'Две кузни','Торен  ·  Пепельный венец',
@@ -53,16 +53,16 @@ function buildQuests(){
  task(54,'Чертёж под снегом','Торен  ·  Белый карст',
   ['На старой карте отмечены склады руды.','Разыщите её в горах и обыщите склады Белого карста.'],
   find('Забрать карту рудника',12),supplies('Открыть сундуки Белого карста',3,6),slay('Разгромить горные отряды',12,region(6)));
- task(63,'Путь домой','Мира  ·  Багряный берег',
-  ['Суда с юга потеряли ориентиры. От берега до стана','нужна цепь огней. Начните с костра у палатки.'],
+ task(63,'Путь домой','Нэрис  ·  Багряный берег',
+  ['Суда с юга потеряли ориентиры. От берега до Звонцов','нужна цепь огней. Начните с костра у палатки.'],
   fire(2),find('Зажечь береговые маяки',21,22),slay('Победить подрывников на берегу',5,region(11,'bomber')));
- task(67,'Второе цветение','Мира  ·  Нефритовая чаща',
+ task(67,'Второе цветение','Нэрис  ·  Нефритовая чаща',
   ['Старое древо гибнет. Соберите его семена и найдите','златоцвет для новых саженцев на западе.'],
   fire(0),find('Найти семена древа',17,18),flowers('Собрать златоцвет в чаще',5,s=>s.b===9));
  task(71,'Доля старателя','Торен  ·  Золотой кряж',
   ['Хозяин прииска прятал записи на двух стоянках.','Верните страницы и найдите золото в тайниках кряжа.'],
   fire(1),find('Собрать журналы старателей',19,20),supplies('Обыскать сундуки кряжа',4,10));
- task(75,'Хор созвездий','Мира  ·  Звёздная тундра',
+ task(75,'Хор созвездий','Нэрис  ·  Звёздная тундра',
   ['Морозники сбивают колокола с верного тона.','Отгоните их и настройте колокола у леса и за рекой.'],
   fire(3),slay('Победить Морозников в тундре',12,region(12,'revenant')),find('Настроить звёздные колокола',23,24));
  task(85,'Печать корней','Северо-запад  ·  Храм корней',
@@ -79,6 +79,7 @@ function buildQuests(){
   ['Три печати откроют сердце маяка. Получите награды','за три предыдущих задания и зажгите огонь на краю земли.'],
   goal('Завершить задания трёх печатей','completed',[16,17,18].map(id=>({id}))),
   slay('Разбить отряды в радиусе 130 м',16,s=>dist(s,monuments[28])<1300),find('Зажечь огонь рассвета',28));
+ newStories(task,goal);
  return list
 }
 const quests=buildQuests();
@@ -89,9 +90,15 @@ function selectQuest(){
 }
 function refreshQuests(){
  const sets={kills:new Set([...P.history,...P.kills])};
- for(const k of ['visited','posts','opened','plants','completed'])sets[k]=new Set(P[k]);
+ for(const k of ['visited','posts','opened','plants','completed','feats','hunts'])sets[k]=new Set(P[k]);
  questState=quests.map(q=>{
   let done=sets.completed.has(q.id),goals=q.goals.map(g=>{
+   if(g.kind==='species'){
+    const species=new Set(g.objects.filter(o=>sets.kills.has(o.id)).map(o=>o.t));
+    const count=min(g.need,species.size);
+    return {...g,count,met:count===g.need,left:g.objects.filter(o=>!species.has(o.t))}
+   }
+   if(g.kind==='drills')return {...g,left:g.objects,count:P.drills.length,met:P.drills.length===3};
    const left=g.objects.filter(o=>g.kind==='talk'?!P.talk:!sets[g.kind].has(g.kind==='posts'?o.post:o.id));
    const count=min(g.need,g.objects.length-left.length);
    return {...g,left,count,met:count===g.need}
@@ -105,10 +112,12 @@ function refreshQuests(){
 function nextObjective(i){
  const current=questState[i]?.current;
  if(!current)return null;
+ if(i===28&&P.drills.includes(P.job))return points.find(o=>o.k==='fire'&&o.post==null);
+ if(trial?.id===i)return itinerary[i][trial.stage]||trial.origin;
  if(current.kind==='completed')return nextObjective(current.left[0].id);
  let nearest=null;
  for(let p of current.left)if(!nearest||dist(P,p)<dist(P,nearest))nearest=p;
- return current.kind==='kills'&&nearest?mobs.find(e=>e.id===nearest.id&&e.health>0)||nearest:nearest
+ return (current.kind==='kills'||current.kind==='species')&&nearest?mobs.find(e=>e.id===nearest.id&&e.health>0)||nearest:nearest
 }
 function activePin(){return !P||P.arena?null:mark||questTarget}
 function watchQuest(i,map=false){
@@ -121,27 +130,28 @@ function collectQuest(i){
  if(P.arena||!questState[i]?.ready||P.completed.includes(i))return;
  const q=quests[i];P.completed.push(i);P.gold+=q.gold;P.dust+=q.dust;
  if(P.tracked===i+1)P.tracked=0;
- grant(q.xp);ring();refreshQuests();save()
+ grant(q.xp);ring();refreshQuests();save();
+ if(i===1||i===19&&P.answer)notifyHero('Открыта новая запись  ·  История [C]')
 }
 function questStatus(i){
  const s=questState[i];return s.done?'Награда получена':s.ready?'Забрать награду':P.tracked===i+1&&!mark?'Отслеживается':'Доступно'
 }
-const chapterColors=['#ffcd75','#a0e690','#eda18d','#79dfda','#c9b3ff'];
+const chapterColors=['#ffcd75','#a0e690','#eda18d','#79dfda','#c9b3ff','#ffe58c','#7ce1b6','#f8aa86'];
 function journalPanel(){
  let [x,y]=panel(1128,670,'Журнал заданий'),i=questSelection,chapter=floor(i/4);
  const q=quests[i],s=questState[i],hue=chapterColors[chapter];
  text('Ур. '+P.level+'   ·   '+kit().name,x+42,y+49,17,kit().color,'left',true,true);
- text('Выполнено   '+P.completed.length+' / 20',x+1034,y+49,17,mint,'right',false,true);
+ text('Выполнено   '+P.completed.length+' / '+quests.length,x+1034,y+49,17,mint,'right',false,true);
  chapters.forEach((title,k)=>{
-  let a=x+35+k*214,b=y+99,cc=chapterColors[k],group=questState.slice(4*k,4*k+4);
-  let hoverTab=hot(a,b,202,44,()=>{
+  let a=x+35+k*133,b=y+99,cc=chapterColors[k],group=questState.slice(4*k,4*k+4);
+  let hoverTab=hot(a,b,127,44,()=>{
    const ready=group.findIndex(o=>o.ready),first=group.findIndex(o=>!o.done);
    questSelection=k*4+(ready>=0?ready:max(0,first))
   });
-  plate(a,b,202,44,k===chapter?cc+'29':hoverTab?'#384151':'#151923',k===chapter?cc:'#504a5b',7);
-  if(k===chapter)rect(a+12,b+41,178,2,cc);
-  center(title,a+101,b+23,18,k===chapter?cc:cream,true,true,165);
-  if(group.some(g=>g.ready))diamond(a+188,b+10,6,mint)
+  plate(a,b,127,44,k===chapter?cc+'29':hoverTab?'#384151':'#151923',k===chapter?cc:'#504a5b',7);
+  if(k===chapter)rect(a+12,b+41,103,2,cc);
+  center(title,a+63,b+23,16,k===chapter?cc:cream,true,true,113);
+  if(group.some(g=>g.ready))diamond(a+117,b+8,6,mint)
  });
  for(let j=0;j<4;j++){
   let id=4*chapter+j,a=x+35,b=y+165+j*103,r=quests[id],m=questState[id],selected=id===i;
@@ -166,7 +176,8 @@ function journalPanel(){
  s.goals.forEach((g,j)=>{
   let t=b+202+44*j,c=g.met?mint:hue;
   diamond(a+36,t,8,'#121423',c);if(g.met)diamond(a+36,t,4,c);
-  text(g.label,a+55,t,17,g.met?mint:cream,'left',false,false,true,453);
+  const label=g.kind==='drills'?'Победили   ·   '+(P.drills.map(k=>professions[k].name).join(', ')||'пока никто'):g.label;
+  text(label,a+55,t,17,g.met?mint:cream,'left',false,false,true,453);
   text(g.count+' / '+g.need,a+w-28,t,16,c,'right',false,true);
   rect(a+55,t+16,558,3,'#3a3b4a');rect(a+55,t+16,558*g.count/g.need,3,c)
  });

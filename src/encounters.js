@@ -33,9 +33,14 @@ const techniques={
  forge:['Клеймо кузнеца','#ff8640'],lord:['Небесные копья','#ff8662']
 };
 function bossPhase(e){return e.health<e.maxHp*.30?3:e.health<e.maxHp*.65?2:1}
+// A fixed limit per boss level, before armour, talents and barriers.
+// Even on hunt VII a full-health hero of that level can take a heavy hit.
+function bossImpact(e,raw){
+ return min(raw,floor(.85*(96+9*(e.lv-1))))
+}
 function sealStrike(e,o,kind,r,at,damage,opts={}){
  const c=techniques[e.t][1];
- fields.push({kind:'hazard',shape:kind,x:o.x,y:o.y,r,owner:e,c,life:at,total:at,show:Math.min(1.05,at),dmg:damage,pulse:0,...opts})
+ fields.push({kind:'hazard',shape:kind,x:o.x,y:o.y,r,owner:e,c,life:at,total:at,show:Math.min(1.05,at),dmg:bossImpact(e,damage),pulse:0,...opts})
 }
 function struckBy(f,p){
  if(f.shape==='lane'){
@@ -61,6 +66,20 @@ function resolveSeal(f){
   damage(f.dmg)
  }
  if(!f.quiet){tone(180,39,.29,.06,'triangle');shake=max(shake,2)}
+}
+// Each mark locks the position at the start of its own warning.
+// This leaves a path out on foot, even with the dash on cooldown.
+function phaseMarks(e,dt,sight){
+ if(!sight||e.marks<=0)return;
+ e.markDelay-=dt;
+ if(e.markDelay>0)return;
+ const count=e.marks--;
+ sealStrike(e,P,'disc',e.phase===3?54:47,.83,foes[e.t][2]*e.strength*.92,{show:.83});
+ e.markDelay=1.06;
+ if(count===1)tone(325,583,.17,.045)
+}
+function startMarks(e){
+ e.marks=e.phase-1;e.markDelay=.12
 }
 function signature(e,hit){
  let a=angle(e,P),phase=e.phase,dir=e.signs++%2?1:-1,pace=1-.065*(phase-1);
@@ -108,7 +127,7 @@ function signature(e,hit){
  }
  tone(210,560,.26,.039,'triangle');blast(e,techniques[e.t][1],11);
  e.channel=1.07*pace;e.chant=phase===3?2.82:2.18;
- e.techCD=[0,6.3,5.42,4.67][phase];e.cd=max(.37,e.cd);e.walk=0
+ e.techCD=[0,5.45,4.55,3.96][phase];e.cd=max(.37,e.cd);e.walk=0
 }
 function combatBoss(){
  return mobs.find(e=>e.boss&&e.health>0&&(P.arena||e.locked&&dist(e,P)<425))
@@ -117,47 +136,52 @@ function combatBoss(){
 function enemyAt(s){
  const stats=monsterStats(s),maxHp=stats.maxHp;
  return {...s,...stats,sx:s.x,sy:s.y,health:maxHp,maxHp,cd:.47+.11*(s.id%4),wind:0,hurt:0,slow:0,face:1,walk:0,serial:0,locked:false,
-  hex:0,guardBreak:0,charge:0,heal:1.6,rage:false,kind:'',shift:0,shout:0,curse:0,...(s.boss?{techCD:1.45,phase:1,signs:0,channel:0,chant:0}:{})}
+  hex:0,guardBreak:0,charge:0,heal:1.6,rage:false,kind:'',shift:0,shout:0,mend:0,curse:0,...(s.boss?{marks:0,markDelay:0,techCD:1.20,phase:1,signs:0,channel:0,chant:0}:{})}
 }
-function guarding(e){return e.t==='guard'&&e.guardBreak<=0&&!e.wind&&!e.slow}
+function guarding(e){return (e.t==='guard'||e.t==='stonewolf')&&e.guardBreak<=0&&!e.wind&&!e.slow}
 function hazard(x,y,r,t,d){placeField('hazard',x,y,r,t,1,d,'#ff5e41')}
 function aggro(e){
- if(e.locked||atShelter(182))return;
+ if(e.locked||e.returning||atShelter(174))return;
  e.locked=true;
- for(let q of mobs)if(!q.boss&&q.health>0&&abs(q.x-e.x)<136&&dist(e,q)<136)q.locked=true
+ for(let q of mobs)if(!q.boss&&!q.returning&&q.health>0&&abs(q.x-e.x)<136&&dist(e,q)<136)q.locked=true
 }
 function enemyUpdate(e,dt){
  if(e.health<=0)return;
  if(e.t==='lord'){updateRoc(e,dt);return}
  let d=hypot(P.x-e.x,P.y-e.y);
- if(e.boss&&e.locked&&(d>425||dist(P,camp)<174||hypot(e.sx-e.x,e.sy-e.y)>330)){
-  e.techCD=1.3;e.channel=e.chant=0;
+ if(!e.contest&&e.boss&&e.locked&&(d>425||dist(P,camp)<174||hypot(e.sx-e.x,e.sy-e.y)>330)){
+  e.techCD=1.3;e.marks=0;e.channel=e.chant=0;
   fields=fields.filter(f=>f.owner!==e)
  }
- if(d>500){
-  if(e.locked||e.wind||e.walk||e.charge){e.locked=false;e.x=e.sx;e.y=e.sy;e.wind=e.walk=e.charge=e.hex=e.slow=0}
+ if(!e.contest&&d>500){
+  if(e.locked||e.returning||e.wind||e.walk||e.charge){e.locked=e.returning=false;e.path=null;e.x=e.sx;e.y=e.sy;e.wind=e.walk=e.charge=e.hex=e.slow=0}
   return
  }
- for(let k of ['hurt','slow','hex','guardBreak','shout'])if(e[k]>0)e[k]=max(0,e[k]-dt);
+ for(let k of ['hurt','slow','hex','guardBreak','shout','mend'])if(e[k]>0)e[k]=max(0,e[k]-dt);
  if(e.slow>0)return;
- if(e.trait==='Стужа'&&e.locked&&d<92&&P.inv<=0)P.web=max(P.web,.15);
+ if(e.trait==='Стужа'&&e.locked&&d<92&&P.inv<=0&&clearWay(e,P))P.web=max(P.web,.15);
  const f=foes[e.t],a=angle(e,P),angry=e.boss&&e.health<e.maxHp*.5;
+ if(e.returning){returnHome(e,dt);return}
  if(!e.locked&&d>(e.boss?269:e.t==='archer'?235:208)){e.walk=0;return}
- let retreat=atShelter(174)||hypot(e.sx-e.x,e.sy-e.y)>(e.boss?330:370)||d>425;
- if(retreat){
-  let h=atan2(e.sy-e.y,e.sx-e.x);e.locked=false;e.wind=e.charge=0;
-  if(hypot(e.sx-e.x,e.sy-e.y)>5)move(e,cos(h)*dt*101,sin(h)*dt*101);return
+ if(!e.contest&&(atShelter(174)||hypot(e.sx-e.x,e.sy-e.y)>(e.boss?330:370)||d>425)){
+  returnHome(e,dt);return
  }
+ const sight=clearWay(e,P);
+ if(!sight&&!e.locked&&abs(e.x-river(e.y))<350&&(e.x-river(e.y))*(P.x-river(P.y))<0&&
+    !bridges.some(y=>abs(y-e.y)<250&&abs(y-P.y)<250))return;
+ if(!e.locked&&!sight&&throughStockade(e.x,e.y,P.x-e.x,P.y-e.y))return;
  if(!e.locked)aggro(e);
  e.face=cos(a)<0?-1:1;
  let hit=f[2]*e.strength*(e.elite?1.32:1)*(angry?1.12:1);
  if(e.boss){
   const phase=bossPhase(e);
-  if(phase>e.phase){e.phase=phase;e.techCD=min(e.techCD,1.1);blast(e,techniques[e.t][1],17);num(e,'Фаза '+phase,'#ffd58a')}
+  if(phase>e.phase){e.phase=phase;startMarks(e);e.techCD=min(e.techCD,1.1);blast(e,techniques[e.t][1],17);num(e,'Фаза '+phase,'#ffd58a')}
+  phaseMarks(e,dt,sight);
   e.chant=max(0,e.chant-dt);e.techCD-=dt;
   if(e.channel>0){e.channel-=dt;return}
-  if(e.techCD<=0&&e.wind<=0&&d<312){signature(e,hit);return}
+  if(sight&&e.techCD<=0&&e.wind<=0&&d<312){signature(e,hit*1.09);return}
  }
+ if(e.boss)hit=bossImpact(e,hit);
  e.cd=max(0,e.cd-dt*e.speed*(e.elite?1.3:e.boss?1.14+.065*e.phase:1));
  if(e.elite&&(e.heal-=dt)<0){
   e.heal=5.7;e.shout=1.2;effect('wave',e.x,e.y,'#ffb43b',.55,0,122);
@@ -170,15 +194,31 @@ function enemyUpdate(e,dt){
  if(e.charge>0){
   e.charge-=dt;let u=e.x,w=e.y;
   move(e,cos(e.attack)*dt*370,sin(e.attack)*dt*370);
-  if(d<30){damage(hit);e.charge=0}
+  if(d<30&&sight){damage(hit);e.charge=0}
   if(hypot(e.x-u,e.y-w)<.1)e.charge=0;
   if(e.charge<=0){effect('wave',e.x,e.y,'#ff8657',.24,0,47);e.slow=.48}
   return
  }
  if(e.wind>0){
   e.wind=max(0,e.wind-dt);if(e.wind>0)return;
+  if(!sight){e.cd=.12;return}
   let b=e.attack;
   switch(e.kind){
+   case 'howl':packHowl(e);break;
+   case 'moon':moonHowl(e);break;
+   case 'echo':
+    effect('wave',e.x,e.y,'#fff194',.28,0,159);
+    if(d>=54&&d<159)damage(hit);
+    tone(690,261,.48,.06);break;
+   case 'thorns':
+    for(let i=-1;i<=1;i++){
+     let x=e.tx+54*i*cos(b),y=e.ty+54*i*sin(b);
+     if(clearWay(e,{x,y}))hazard(x,y,36,.72+i*.14,hit)
+    }
+    break;
+   case 'spark':
+    for(let j=-1;j<=1;j++)shot(e,b+j*.24,201,hit,true,'#8defff',1.55,'orb');
+    break;
    case 'storm':
     for(let j=-1;j<=1;j++)hazard(e.tx+j*58*cos(b),e.ty+j*58*sin(b),37,.72+.15*(j+1),hit);break;
    case 'frost':
@@ -207,46 +247,66 @@ function enemyUpdate(e,dt){
      if(phase===3)for(let j=-2;j<=2;j++)hazard(P.x+j*55,P.y,38,1+j*.12,hit);
     }
     let n=[12,16,13,16][phase]+(angry?4:0);
-    for(let i=0;i<n;i++)shot(e,b+i*TAU/n,[171,116,132,159][phase]+(angry?19:0),hit*.78,true,['#ff7c29','#70ceff','#b585ff','#fc4d79'][phase],2.65);
+    for(let i=0;i<n;i++)shot(e,b+i*TAU/n,[171,116,132,159][phase]+(angry?19:0),hit*.82,true,['#ff7c29','#70ceff','#b585ff','#fc4d79'][phase],2.65);
     if(e.id===1)hazard(P.x,P.y,56,1.1,hit);
     effect('wave',e.x,e.y,'#ff507b',.34,0,76);tone(195,61,.35);break
    }
    case 'shot':{
     let count=e.boss?(angry?2:1):e.t==='mage'||e.t==='archer'&&e.serial%2===0?1:0;
     let bow=e.t==='archer';
-    for(let j=-count;j<=count;j++)shot(e,b+j*(bow?.13:.22),bow?254:161,hit,true,bow?'#ffa054':'#e483ff',2,bow?'arrow':'orb');
+    for(let j=-count;j<=count;j++)shot(e,b+j*(bow?.13:.22),bow?254:e.boss?192:161,hit,true,bow?'#ffa054':'#e483ff',2,bow?'arrow':'orb');
     break
    }
    default:
     effect('wave',e.tx,e.ty,'#ff7645',.24,0,e.aoe);
-    if(hypot(P.x-e.tx,P.y-e.ty)<e.aoe+5)damage(hit);
+    const before=P.hp;
+    if(hypot(P.x-e.tx,P.y-e.ty)<e.aoe+5){
+     if(e.t==='frostwolf'&&P.inv<=0){P.web=max(P.web,1.4);blast(P,'#94e8ff',10)}
+     damage(hit)
+    }
+    if(newWolves[e.t])wolfBite(e,before);
+    if(e.t==='emberwolf')hazard(e.tx,e.ty,42,.82,hit*.78);
     if(e.t==="reaver"||e.boss&&angry)hazard(e.tx,e.ty,e.aoe,.69,hit*.7);
     if(e.t==='guard')e.guardBreak=1.1
   }
-  e.cd=(e.boss?(angry?.5:.76):e.t==='bomber'?1.44:e.t==='ram'?1.64:.93)+Math.random()*.27;return
+  e.cd=(e.boss?(angry?.39:.64):e.t==='bomber'?1.44:e.kind==='charge'?1.64:.93)+Math.random()*.27;return
  }
+ if(sight&&!e.cd&&newWolves[e.t]&&wolfMagic(e,a,d))return;
  let special=e.boss&&e.serial%3===0;
- if((d<f[4]||special&&d<263)&&!e.cd){
+ if(sight&&!e.cd&&e.t==='alphawolf'&&e.serial%4===0&&d<172){
+  e.kind='howl';e.wind=e.delay=.63;e.attack=a;e.serial++;e.walk=0;e.aoe=60;e.tx=e.x;e.ty=e.y;return
+ }
+ const reach=e.t==='bellwolf'?43:f[4];
+ if(sight&&(d<reach||special&&d<263)&&!e.cd){
   if(e.t==='fang'&&e.serial%2===0){
    let x=P.x+cos(a)*29,y=P.y+sin(a)*29;
-   if(!solid(e,x,y)){blast(e,'#b6e8ff',6);e.x=x;e.y=y;blast(e,'#b6e8ff',6)}
+   if(!solid(e,x,y)&&clearWay(e,{x,y})){blast(e,'#b6e8ff',6);e.x=x;e.y=y;blast(e,'#b6e8ff',6)}
   }
-  e.kind=special?'ring':e.t==='seer'?'storm':e.t==='revenant'?'frost':e.t==='ram'?'charge':e.t==='shaman'?'heal':e.t==='bomber'?'bomb':e.t==='spider'?'web':f[4]>100?'shot':'hit';
-  e.wind=e.delay=e.boss?(angry?.44:.57):e.kind==='charge'?.64:e.kind==='shot'?.48:e.kind==='heal'?.55:.4;
+  e.kind=e.t==='stormwolf'?'spark':e.t==='duskwolf'?'charge':special?'ring':e.t==='seer'?'storm':e.t==='revenant'?'frost':e.t==='ram'?'charge':e.t==='shaman'?'heal':e.t==='bomber'?'bomb':e.t==='spider'?'web':reach>100?'shot':'hit';
+  e.wind=e.delay=e.boss?(angry?.44:.57):e.kind==='charge'?.64:e.kind==='shot'||e.kind==='spark'?.48:e.kind==='heal'?.55:.4;
   e.attack=a;e.serial++;e.walk=0;
   e.aoe=e.boss?[50,69,42,59][e.hunt??e.id]:e.kind==='web'?39:e.t==='guard'?37:28;
   if(e.t==='fang'){e.tx=P.x;e.ty=P.y;e.aoe=35;return}
+  if(e.t==='colossus'&&e.kind==='hit'){e.delay+=.06;e.wind=e.delay}
   let r=min(d,e.kind==='storm'||e.kind==='bomb'||e.kind==='web'?260:43);e.tx=e.x+cos(a)*r;e.ty=e.y+sin(a)*r;return
  }
- let ranged=f[4]>110&&e.t!=='ram',back=ranged&&d<96&&e.cd>.19;
- let side=ranged&&d<f[4]*.78&&e.cd>.14;
- let dir=a;
- if(back)dir+=PI;else if(side)dir+=e.id%2?1.57:-1.57;
- else if(e.t==='hound'&&d>71)dir+=(e.id%2?.61:-.61);
- if(d>f[4]*.78||back||side){
-  let v=f[3]*e.speed*(angry?1.26:1)*(e.shout>0?1.4:1)*(back?.73:side?.55:1)*dt,dx=cos(dir),dy=sin(dir);
-  for(let q of mobs){if(q===e||abs(q.x-e.x)>33||abs(q.y-e.y)>33)continue;let l=dist(q,e);if(l<31&&l>0){dx+=(e.x-q.x)/l*.82;dy+=(e.y-q.y)/l*.82}}
-  let x=e.x,y=e.y;move(e,dx*v,dy*v);if(abs(x-e.x)+abs(y-e.y)<v*.19)move(e,-dy*v,dx*v);
-  e.walk+=dt*9
+ let ranged=reach>110&&e.t!=='ram'&&e.t!=='duskwolf',back=sight&&ranged&&d<96&&e.cd>.19;
+ let side=sight&&ranged&&d<reach*.78&&e.cd>.14;
+ if(!sight||d>reach*.78||back||side){
+  const step=f[3]*e.speed*(angry?1.26:1)*(e.shout>0?1.4:1)*(back?.73:side?.55:1)*dt;
+  let steer=null;
+  if(sight){
+   let dir=a;
+   if(back)dir+=PI;else if(side)dir+=e.id%2?1.57:-1.57;
+   else if(e.t==='hound'&&d>71)dir+=e.id%2?.56:-.56;
+   let dx=cos(dir),dy=sin(dir);
+   for(let q of mobs){
+    if(q===e||abs(q.x-e.x)>31||abs(q.y-e.y)>31)continue;
+    const l=dist(q,e);if(l<31&&l>0){dx+=(e.x-q.x)/l*.65;dy+=(e.y-q.y)/l*.65}
+   }
+   if(back||side||dx*cos(a)+dy*sin(a)>.28)steer={x:dx,y:dy}
+  }
+  if(chaseStep(e,P,step,sight,steer)){e.walk+=dt*9;e.blocked=0}
+  else if((e.blocked=(e.blocked||0)+dt)>1.25){e.blocked=0;e.path=null;if(!e.contest)returnHome(e,dt)}
  }else e.walk=0
 }

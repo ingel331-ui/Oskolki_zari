@@ -38,17 +38,19 @@ function changeJob(j,loadout){
  const old=P.job;
  P.job=j;P.loadout=loadout.slice();
  if(old!==j){P.combo=P.cd=P.swing=0;resetPowers();P.hp=hpMax();P.mp=mpMax()}
- syncPower();transition('play');save()
+ syncPower();refreshQuests();transition('play');save()
 }
 function syncPower(){
  P.fire=timers[currentSkill(0)[0]]||0;P.ice=timers[currentSkill(1)[0]]||0
 }
 function recoverLife(amount){
- const n=min(hpMax()-P.hp,round(amount));if(n<=0||P.hp<=0)return;
+ const n=min(hpMax()-P.hp,round(amount*auraFactor('healing')*gearFactor('healing')));if(n<=0||P.hp<=0)return;
  P.hp+=n;num(P,'+'+n,'#73ffc4')
 }
 function projectile(o,a,speed,power,c,life,kind,extra={}){
- bullets.push({x:o.x,y:o.y,a,speed,damage:power,c,life,kind,enemy:false,struck:[],...extra})
+ const safe=inSanctuary();
+ if(safe&&nt<=0)notifyHero('Покиньте безопасную зону, чтобы наносить урон');
+ bullets.push({safe,x:o.x,y:o.y,a,speed,damage:power,c,life,kind,enemy:false,struck:[],...extra})
 }
 function longStrike(a){
  P.turn++;P.swing=.21;
@@ -74,6 +76,7 @@ function summon(rune){
  const duration=rune.perks.includes(10)?22:16;
  allies=[];for(let i of rune.perks.includes(100)?[-1,0,1]:[-1,1]){
  let q={x:P.x+i*22,y:P.y+14+(i===0?22:0),i,life:duration,duration,cd:.25,walk:0,t:'skeleton',face:i,ally:true,swing:0};
+ if(!clearWay(P,q)){q.x=P.x;q.y=P.y}
  allies.push(q);blast(q,'#88ffcf',20);effect('wave',q.x,q.y,'#a180fc',.4,0,36)
  }
 }
@@ -85,14 +88,18 @@ function castSkill(slot){
  const m=worldMouse(),aimed=victim||m,a=angle(P,aimed),len=min(245,dist(P,aimed));
  let x=P.x+len*cos(a),y=P.y+len*sin(a);
  const rune=craftRune(slot),wide=rune.perks.includes(10),strong=rune.perks.includes(40),master=rune.perks.includes(100);
- if(id==='siphon'&&!nearEnemies(P,wide?208:166).length){notifyHero('Подойдите к врагам ближе');return}
- if(id==='flock'&&!nearEnemies(P,310).length){notifyHero('В пределах 31 м нет целей');return}
+ if(['rain','hex','plague'].includes(id)&&(!clearWay(P,{x,y})||victim&&!clearWay(P,victim))){
+  notifyHero('Цель за укрытием');return
+ }
+ if(id==='siphon'&&!accessibleEnemies(P,wide?208:166).length){notifyHero('Подойдите к врагам ближе');return}
+ if(id==='flock'&&!accessibleEnemies(P,310).length){notifyHero('В пределах 31 м нет целей');return}
  const b0=bullets.length,f0=fields.length;
  if(rune.s[14])addBarrier(rune.s[14]);
  if(rune.s[21]){P.windBuff=rune.s[21];P.windTime=1.6}
  if(rune.perks.includes(60))addBarrier(1.5);
  if(rune.s[3])recoverLife(rune.s[3]);
  if(rune.s[5])P.barrier=min(round(hpMax()*.4),P.barrier+rune.s[5]);
+ if(P.stoneBonus[4]>0)recoverLife(max(1,hpMax()*P.stoneBonus[4]/100));
  P.mp-=cost;timers[id]=cd;syncPower();aimHero(a);P.swing=.21;
  const dmg=magic()*rune.scale,body=power()*rune.scale,c=kit().color;
  switch(id){
@@ -100,7 +107,7 @@ function castSkill(slot){
   for(let i of master?[-1,0,1]:[0])projectile(P,a+i*.24,strong?435:322,dmg*1.13*(i?.35:1),'#ff872e',1.42,'fire',{splash:wide?77:59});tone(360,70,.22,.04,'sawtooth');break;
  case 'ice':
   effect('ice',P.x,P.y,'#80e2ff',.48,0,wide?162:133);
-  for(let e of nearEnemies(P,wide?162:133))gemHit(e,dmg*1.35,strong?2.65:1.85,rune);
+  for(let e of accessibleEnemies(P,wide?162:133))gemHit(e,dmg*1.35,strong?2.65:1.85,rune);
   if(master)aftershock(P,wide?162:133,dmg*1.35*.55,.5,rune,'#80e2ff');
   tone(530,1580,.37,.05,'triangle');break;
  case 'spin':
@@ -110,13 +117,13 @@ function castSkill(slot){
  case 'raise':
   summon(rune);for(let s of allies)s.rune=rune;tone(123,362,.9,.07,'triangle');tone(184,543,.8);break;
  case 'siphon':{
-  let crowd=nearEnemies(P,wide?208:166).slice(0,5);
+  let crowd=accessibleEnemies(P,wide?208:166).slice(0,5);
   for(let e of crowd){
    effect('drain',e.x,e.y,'#87ffb4',.44,angle(e,P),dist(e,P));gemHit(e,dmg*1.42,0,rune);if(master)aftershock(e,24,dmg*1.42*.55,.43,rune,'#87ffb4')
   }
   recoverLife((9+crowd.length*6+P.mind*2)*(strong?1.35:1));blast(P,'#84ffae');tone(190,770,.45);break}
  case 'hex':
-  placeField(id,x,y,wide?111:89,strong?6.5:5,.75,dmg*.47,'#c99cff');if(master)fields[fields.length-1].follow=victim||nearEnemies({x,y},wide?111:89)[0];tone(414,57,.63,.055,'triangle');break;
+  placeField(id,x,y,wide?111:89,strong?6.5:5,.75,dmg*.47,'#c99cff');if(master)fields[fields.length-1].follow=victim||accessibleEnemies({x,y},wide?111:89)[0];tone(414,57,.63,.055,'triangle');break;
  case 'lance':
   for(let i=master?-2:-1;i<=(master?2:1);i++)projectile(P,a+i*.24,wide?475:365,dmg*.92,'#d9bcff',1.2,'lance',{pierce:true,breaks:strong?3:0});
   tone(840,156,.3,.043,'triangle');break;
@@ -135,7 +142,7 @@ function castSkill(slot){
   tone(540,55,.27,.072,'triangle');shake=2;break
  default:castExtra(id,a,x,y,dmg,rune,victim)
  }
- for(let j=b0;j<bullets.length;j++)if(!bullets[j].enemy)bullets[j].rune=rune;
+ for(let j=b0;j<bullets.length;j++)if(!bullets[j].enemy&&!bullets[j].rune?.echo)bullets[j].rune=rune;
  for(let j=f0;j<fields.length;j++)if(fields[j].kind!=='hazard')fields[j].rune=rune;
 }
 function updatePowers(dt){
@@ -146,15 +153,16 @@ function updatePowers(dt){
   P.spin--;P.spinTime=P.spinRune.perks.includes(100)?.172:.245;P.swing=.2;P.attackDir=(P.attackDir+2)%8;P.heading=P.attackDir;
   for(let j=0;j<4;j++)effect('slash',P.x,P.y,'#ffc769',.24,PI*j/2,99);
   tone(490,120,.18,.055,'triangle');
-  for(let e of nearEnemies(P,P.spinRune.perks.includes(10)?122:100))gemHit(e,(power()*.7+magic()*.22)*P.spinRune.scale,0,P.spinRune)
+  for(let e of accessibleEnemies(P,P.spinRune.perks.includes(10)?122:100))gemHit(e,(power()*.7+magic()*.22)*P.spinRune.scale,0,P.spinRune)
  }
  for(let s of allies){
   s.life-=dt;s.cd-=dt;s.swing=max(0,s.swing-dt);
-  let e=target?.t&&target.health>0&&dist(target,P)<295?target:nearEnemies(s,208).find(e=>dist(P,e)<258);
+  let e=target?.t&&target.health>0&&dist(target,P)<295?target:accessibleEnemies(s,208).find(e=>dist(P,e)<258);
   let goal=e||{x:P.x+s.i*31,y:P.y+22},a=angle(s,goal),l=dist(s,goal);
-  if(dist(P,s)>310){s.x=P.x;s.y=P.y;blast(s,'#ad88ff')}
+  if(dist(P,s)>310){s.x=P.x;s.y=P.y;s.path=null;blast(s,'#ad88ff')}
   s.face=cos(a)<0?-1:1;
-  if(l>(e?31:9)){let v=dt*(e?189:165);s.x+=cos(a)*v;s.y+=sin(a)*v;s.walk+=dt*11}
+  const sight=clearWay(s,goal);
+  if(l>(e?31:9)||!sight){if(chaseStep(s,goal,dt*(e?189:165),sight))s.walk+=dt*11}
   else{s.walk=0;if(e&&s.cd<=0){s.cd=s.rune.perks.includes(40)?.74/1.2:.74;s.swing=.22;effect('slash',s.x,s.y,'#a7ffd0',.22,a,40);gemHit(e,(magic()*.42+P.blade*1.3)*s.rune.scale,0,s.rune)}}
   if(s.life<=0)blast(s,'#9769ca')
  }
@@ -169,16 +177,16 @@ function updatePowers(dt){
   if(f.follow?.health>0){f.x=f.follow.x;f.y=f.follow.y}
   f.life-=dt;
   if(f.kind==='fault'){
-   if(f.life<=0){for(let e of nearEnemies(f,f.r))gemHit(e,f.dmg,.46,f.rune);
+   if(f.life<=0){for(let e of accessibleEnemies(f,f.r))gemHit(e,f.dmg,.46,f.rune);
     effect('wave',f.x,f.y,f.c,.36,0,f.r);blast(f,f.c,12);shake=3}
    continue
   }
   f.pulse-=dt;if(f.pulse>0)continue;
   if(f.kind==='hazard'){
-   if(f.life<=0){effect('wave',f.x,f.y,'#ff633d',.3,0,f.r);blast(f,'#ff5d32',15);if(dist(f,P)<f.r)damage(f.dmg);tone(130,46,.25)}
+   if(f.life<=0){effect('wave',f.x,f.y,'#ff633d',.3,0,f.r);blast(f,'#ff5d32',15);if(f.star)starStrike(f);else if((P.arena||!insideTown(P))&&dist(f,P)<f.r&&clearWay(f,P))damage(f.dmg);tone(130,46,.25)}
    continue
   }
-  let list=nearEnemies(f,f.r);f.pulse=f.period;
+  let list=accessibleEnemies(f,f.r);f.pulse=f.period;
   if(f.kind==='trap'){
    if(!list.some(e=>dist(e,f)<45))continue;
    if(--f.charges<=0)f.life=0;else f.pulse=.85;effect('ice',f.x,f.y,f.c,.46,0,f.r);tone(510,1050,.3);
@@ -193,18 +201,23 @@ function updatePowers(dt){
  fields=fields.filter(f=>f.life>0)
 }
 function projectileHit(b){
+ if(b.safe)return;
  if(b.enemy){
-  if(dist(b,P)<(b.kind==='bolt'?10:14)){if(b.kind==='frost'&&P.inv<=0)P.web=1.4;damage(b.damage);b.life=0}
+  if(!P.arena&&insideTown(P)){if(insideTown(b))b.life=0;return}
+  if(clearWay(b,P)&&dist(b,P)<(b.kind==='bolt'?10:14)){
+   if(b.kind==='frost'&&P.inv<=0)P.web=1.4;
+   damage(b.damage);b.life=0
+  }
   return
  }
  for(let e of mobs){
-  if(e.health<=0||e.airborne||abs(e.x-b.x)>32||dist(e,b)>(e.boss?27:16)||b.struck.includes(e))continue;
+  if(e.health<=0||e.airborne||abs(e.x-b.x)>32||dist(e,b)>(e.boss?27:16)||b.struck.includes(e)||!clearWay(b,e))continue;
   b.struck.push(e);
   if(b.breaks)e.guardBreak=max(e.guardBreak,b.breaks);
   if(b.leech)recoverLife(b.leech);
   const hit=(q,d)=>b.weapon?weaponHit(q,d):gemHit(q,d,0,b.rune);
   if(b.splash){
-   for(let q of nearEnemies(b,b.splash))hit(q,q===e?b.damage:b.damage*.61);
+   for(let q of accessibleEnemies(b,b.splash))hit(q,q===e?b.damage:b.damage*.61);
    blast(b,'#ff9e2e',18);effect('wave',b.x,b.y,'#ffad36',.21,0,b.splash)
   }else{hit(e,b.damage);blast(b,b.c,4)}
   if(!b.pierce){b.life=0;break}

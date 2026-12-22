@@ -19,7 +19,7 @@ const scores=(()=>{
   if(mode==='win')return 16;
   if(mode==='dead')return 17;
   if(P.arena)return 15;
-  if(dist(P,camp)<182){battle=-1;hold=0;return 1}
+  if(insideTown(P)){battle=-1;hold=0;return 1}
   let danger=-1;
   for(let e of mobs){
    if(!e.locked||e.health<=0||abs(e.x-P.x)>350||abs(e.y-P.y)>350||dist(e,P)>350)continue;
@@ -28,7 +28,7 @@ const scores=(()=>{
   }
   if(danger>=0){battle=danger;hold=time+4.2}
   if(time<hold&&battle>=0)return battle;
-  if(dist(P,camp)<235)return 1;
+  if(insideTown(P))return 1;
   if(dist(P,ruin)<170)return 11;
   const land=biome(P.x,P.y);return land<9?2+land:[7,3,9,4][land-9]
  }

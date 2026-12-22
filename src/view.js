@@ -85,34 +85,34 @@ function drawMissile(b){
  }
 function renderWorld(menu){
  const arena=!!P?.arena;
- unit=arena?min(W/946,H/643)*clamp(zoom,.88,1.09):menu?2.28:1.66*zoom;VW=Math.ceil(W/unit);VH=Math.ceil(H/unit);
- let scale=unit>1.28?2:1;
- if(VW!==scW||VH!==scH||scene.width!==VW*scale){scW=VW;scH=VH;scene.width=VW*scale;scene.height=VH*scale;v=scene.getContext('2d');v.scale(scale,scale);v.imageSmoothingEnabled=true}
- ox=round(camera.x-VW/2+shake*(Math.random()-.5));oy=round(camera.y*YS-VH*(menu?.51:.514)+shake*(Math.random()-.5));g=v;
+ unit=arena?min(W/946,H/643)*clamp(zoom,.88,1.09):menu?2.21:2.12*zoom*(.592+.408*clamp((dist(camera,camp)-108)/288,0,1));VW=Math.ceil(W/unit);VH=Math.ceil(H/unit);
+ let scale=1;
+ if(VW!==scW||VH!==scH||scene.width!==VW*scale){scW=VW;scH=VH;scene.width=VW*scale;scene.height=VH*scale;v=scene.getContext('2d');v.scale(scale,scale);v.imageSmoothingEnabled=false}
+ ox=round(camera.x-VW/2+shake*(Math.random()-.5));oy=round(camera.y*YS-VH*(menu?.51:.514)+(menu?0:-29*clamp((180-dist(camera,camp))/104,0,1))+shake*(Math.random()-.5));g=v;
  if(arena){ox=round(throne.x-VW/2+shake*(Math.random()-.5));oy=round(throne.y*YS-VH*.5+shake*(Math.random()-.5));drawCitadel()}
  else for(let j=floor(oy/TS);j<=floor((oy+VH)/TS);j++)for(let i=floor(ox/TS);i<=floor((ox+VW)/TS);i++)v.drawImage(terrain(i,j),i*TS-ox,j*TS-oy);
+ if(!arena&&dist(camera,camp)<max(VW,VH/YS)+220)drawSquare();
  const visible=(o,m=75)=>sx(o.x)>-m&&sx(o.x)<VW+m&&sy(o.y)>-m&&sy(o.y)<VH+m+100;
  let list=[],lights=[],player=!menu&&P?playerPose():null;
- if(!arena)around(camera.x,camera.y,max(VW,VH/YS)*.57+260,o=>{if(visible(o)&&!(menu&&['smith','sage','sign','chest'].includes(o.k))&&!(P&&(o.k==='flower'&&P.plants.includes(o.id)||o.k==='relic'&&P.rune)))list.push(o)});
- if(!menu){for(let e of mobs)if(visible(e)&&e.health>0)list.push(e);list.push(...allies,P)}
+ if(!arena)around(camera.x,camera.y,max(VW,VH/YS)*.57+260,o=>{if(o.k!=='wall'&&visible(o)&&!(o.k==='trial'&&(menu||!showStation(o)))&&!(menu&&['smith','sage','sign','chest'].includes(o.k))&&!(P&&(o.k==='flower'&&P.plants.includes(o.id)||o.k==='relic'&&P.rune)))list.push(o)});
+ if(!menu){for(let e of mobs)if(visible(e)&&e.health>0)list.push(e);if(trial?.cub)list.push(trial.cub);list.push(...allies,P)}
  else{
  list.push({x:67,y:4,face:1,title:true,t:'hero'},{x:3,y:-25,face:1,title:true,t:'necro'},{x:133,y:-26,face:-1,title:true,t:'ranger'})
  }
  if(!arena)list.sort((a,b)=>a.y-b.y); // On the platform the wings must never hide the player.
  let now=P?P.elapsed:0;
- let dim=.013+(1-cos(now*.037))*.087;
+ let dim=.06+(1-cos(now*.037))*.103;
  for(let o of list){
  let x=sx(o.x),y=sy(o.y);
- if(o.k==='tree'||o.k==='pillar'||o.k==='tent'||o.k==='arch')castShade(prop(o.k,o.b,o.i),x,y);
- if(!o.k&&o.t!=='lord')castShade(o===P?player.image:actor(o.t),x,y,o===P?player.flip:1);
  if(o.k==='tree'){
  ellipse(x+22,y-1,57,23,'#08172162');ellipse(x+11,y,32,12,'#08151a70');spot(x+14,y-4,53,'#0c1a25',.54)
- }else if(o.k==='tent')ellipse(x+5,y-2,70,17,'#0a1228a9');
+ }else if(o.k==='house'||o.k==='bell')ellipse(x+4,y-6,o.k==='bell'?38:76,18,'#0a1228a9');
+ else if(o.k==='tent')ellipse(x+5,y-2,70,17,'#0a1228a9');
  else if(o.k==='arch'){for(let d of [-1,1])ellipse(x+41*d+7,y,22,7,'#0b1723b5')}
  else{
  let r=o.boss?31:o.k==='bush'||o.k==='rock'?21:o.k==='flower'?5:14;
  ellipse(x+3,y+1,r,r*.42,'#0c152582');ellipse(x,y,r*.75,r*.27,'#0d121b73')}
- if(o.k==='fire'||o.k==='torch')lights.push([x,y-(o.k==='fire'?7:37),o.k==='fire'?90:57,'#ff8726',.31+.028*sin(tick*10+x)]);
+ if(o.k==='fire'||o.k==='torch')lights.push([x,y-(o.k==='fire'?7:37),o.k==='fire'?104:72,'#ff8726',.4+.028*sin(tick*10+x)]);
  if(o.k==='altar'){ellipse(x,y+29,84,54,'#2a1a3640','#eaab6f80');ellipse(x,y+29,79,51,null,'#eabc8a64');
  for(let a=0;a<12;a++)box('#facd84ae',x+80*cos(a*PI/6)-1,y+29+52*sin(a*PI/6),3,3)}
  }
@@ -126,7 +126,7 @@ function renderWorld(menu){
  for(let j=0;j<14;j++){let a=tick+j*TAU/14;box(c,x+r*cos(a),y+r*YS*sin(a),2,2)}
  if(f.kind==='hazard'){box(bone,x-1,y-13,3,8);box(bone,x-1,y-3,3,3)}
  }
- if(arena)rocWarning(mobs[0]);
+ if(arena&&mobs[0]?.t==='lord')rocWarning(mobs[0]);
  for(let o of list)if(o.wind>0){
  let n=1-o.wind/o.delay;
  if(o.kind==='charge'){
@@ -134,27 +134,38 @@ function renderWorld(menu){
  for(let d of [-18,18])ln('#ff884a',x+sin(a)*d,y-cos(a)*d*YS,h+sin(a)*d,k-cos(a)*d*YS,2);
  ln('#ffec90',x,y,mix(x,h,n),mix(y,k,n),3)
  }
+ else if(o.kind==='echo'){
+  const x=sx(o.x),y=sy(o.y);
+  for(let r of [54,159,54+105*n])ellipse(x,y,r,r*YS,null,r===54?'#89ffca':'#ffae61',2)
+ }
+ else if(o.kind==='moon'){ellipse(sx(o.x),sy(o.y),178*n,178*n*YS,null,'#b799ff',2);box('#80ffde',sx(o.x)-6,sy(o.y)-56,13,3);box('#80ffde',sx(o.x)-1,sy(o.y)-61,3,13)}
+ else if(o.kind==='howl'){ellipse(sx(o.x),sy(o.y),30+75*n,15+44*n,null,'#ffdd8a',2)}
+ else if(o.kind==='spark'){for(let j=-1;j<=1;j++){const a=o.attack+j*.24;ln('#99ecffab',sx(o.x),sy(o.y)-12,sx(o.x)+cos(a)*202,sy(o.y)-12+sin(a)*202*YS,1.5)}}
  else if(o.kind==='heal'){ellipse(sx(o.x),sy(o.y),22,11,'#61ff9356','#7effad');box('#bcff84',sx(o.x)-6,sy(o.y)-61,13,3);box('#bcff84',sx(o.x)-1,sy(o.y)-66,3,13)}
  else if(o.kind==='ring'){ellipse(sx(o.x),sy(o.y),76,76*YS,'#d9164130','#ff4069');ellipse(sx(o.x),sy(o.y),76*n,76*YS*n,null,'#ffe08d',2)}
- else if(foes[o.t][4]<100){let a=sx(o.tx),b=sy(o.ty),r=o.aoe;
+ else if(foes[o.t][4]<100||o.t==='bellwolf'){let a=sx(o.tx),b=sy(o.ty),r=o.aoe;
  ellipse(a,b,r,r*YS,'#e12f4b5f','#ff7454');ellipse(a,b,r*n,r*n*YS,'#ff643537','#ffdd9a')}
  else ln('#fc8793aa',sx(o.x),sy(o.y)-10,sx(o.x)+cos(o.attack)*190,sy(o.y)-10+sin(o.attack)*190*YS)
  }
  if(route)ellipse(sx(route.x),sy(route.y),7,4,null,'#ffdb8d');
- const pin=activePin();if(pin&&visible(pin)){let x=sx(pin.x),y=sy(pin.y);ellipse(x,y,10,5,null,'#ffcc65');ln('#ffa744',x,y,x,y-36);poly('#ffca64',x,y-36,x+16,y-30,x,y-24)}
+ const pin=activePin();if(pin&&visible(pin)&&!(trial&&pin===trial.origin)){let x=sx(pin.x),y=sy(pin.y);ellipse(x,y,10,5,null,'#ffcc65');ln('#ffa744',x,y,x,y-36);poly('#ffca64',x,y-36,x+16,y-30,x,y-24)}
  for(let o of list){
  let x=sx(o.x),y=sy(o.y),k=o.k;
+ if(trial?.cub===o){drawSprite(actor('fang',o.walk?floor(o.walk)%4:0),x,y,o.face,1,.57);ellipse(x,y,17,8,null,'#afffe7',1.5);continue}
  if(!k){
  if(o.t==='lord'){drawRoc(o,x,y);continue}
  let hero=P===o||o.title;
  let f=o.walk?floor(o.walk)%4:0,act=hero?o.swing>0?o.swing>.14?3:o.swing>.07?1:2:0:o.swing>0?1:o.wind>0||o.guardBreak>0?3:0;
  if(hero){
+ if(o===P&&P.aura)drawSigil(v,x,y,1,P.aura,tick);
  ellipse(x,y+1,16,7,null,'#f4dd8b9e');
  lights.push([x,y-18,45,'#ffd285',.125])
  }
  if(!hero&&(o===hover||o===target))ellipse(x,y,19,8,'#ff42232e','#ef9267');
  if(o.ally){ellipse(x,y,15,7,'#32efbc47','#86ffdc');box('#0e212a',x-12,y+5,25,3);box('#86ffdc',x-11,y+6,23*o.life/o.duration,1)}
  if(o.elite){ellipse(x,y,21,10,null,'#ffbd53');lights.push([x,y-16,38,'#ffb32b',.31])}
+ if(o.trialUnit){ellipse(x,y,22,10,null,'#a8edff',2);lights.push([x,y-20,45,'#8ed9ff',.42])}
+ if(o.t==='stonewolf'&&guarding(o))ellipse(x,y-20,31,25,null,'#c3dfec95',2);
  if(o.shout>0)ellipse(x,y,22,11,null,'#ff7427',2);
  if(o.hex>0)ellipse(x,y,15,8,'#b176f896','#dda9ff');
  if(o.web>0)for(let j=0;j<6;j++)ln('#ffccfe',x,y,x+17*cos(j*PI/3),y+11*sin(j*PI/3));
@@ -164,7 +175,7 @@ function renderWorld(menu){
  let bob=o.t==='wisp'?sin(tick*3+o.x)*4:0;
  if(hero&&!act&&(o!==P||player.view===4)){
   let a=(tick*.49+o.x*.019)%1,type=P===o?kit().art:o.t,d=facing;
-  if(type==='necro')lights.push([x+d*24,y-48,19,'#4cffb6',.32+.15*sin(tick*5)]);
+  if(type==='necro')lights.push([x+d*19,y-53,19,'#4cffb6',.32+.15*sin(tick*5)]);
   else if(type==='hero'&&abs(a)>.88){
    let z=(abs(a)-.88)*8,q=round(4*sin(z*PI));
    let u=x+d*(21+12*z),h=y-22-21*z;
@@ -176,7 +187,7 @@ function renderWorld(menu){
   for(let b of bullets)if(behindPlayer(b))drawMissile(b);
   v.restore()
  }
- drawSprite(img,x,y+bob,facing,o.inv>0&&sin(tick*42)>.35?.62:1,o.boss?1.15:o.ally?.78:o.elite?1.16:1,o.hurt>.075);
+ drawSprite(img,x,y+bob,facing,o.inv>0&&sin(tick*42)>.35?.62:1,o.boss?1.06:o.ally?.78:o.elite?1.16:1,o.hurt>.075);
  if(o.shield>0){
   ellipse(x,y-23,30,35,'#ffb63933','#ffdc7d',2);
   for(let i=0;i<3;i++){let a=tick*3+i*TAU/3;
@@ -185,6 +196,8 @@ function renderWorld(menu){
  if(o.elite)for(let d of [-1,1]){ln('#edb644',x,y-65,x+d*10,y-71,2);box('#ffe695',x+d*9,y-73,3,3)}
  if(o.slow>0){ellipse(x,y,16,6,'#75e5ff94');crystal(x-9,y,14,0);crystal(x+10,y+1,10,0)}
  if(o.boss)lights.push([x,y-36,70,'#fc377a',.22]);
+ }else if(townKinds.has(k)){drawTown(o,x,y,lights,menu)
+ }else if(k==='trial'){paintStation(o,x,y,lights)
  }else if(k==='quest'){paintMonument(o,x,y,lights)
  }else if(o===stormGate){paintGate(x,y,lights)
  }else if(k==='sage'||k==='smith'){
@@ -194,7 +207,7 @@ function renderWorld(menu){
  }else{
  let active=k==='altar'&&P&&(o.hunt!=null?P.hunts.includes(o.hunt):P.seals.includes(o.id)||o.id===3&&P.won);
  let im=prop(k==='chest'&&P&&P.opened.includes(o.id)?'open':k,o.b,active?1:o.i);
- let fade=!menu&&['tree','pillar','tent','arch'].includes(k)&&list.some(z=>(z===P||z.k==='quest'&&!P.visited.includes(z.id)||!z.k&&(z.locked||z.ally||z===hover||z===target))&&abs(o.x-z.x)<(k==='pillar'?28:69)&&o.y>z.y&&o.y-z.y<(im.height/(im.factor||1)+18)/YS);
+ let fade=!menu&&['tree','pillar','tent','arch'].includes(k)&&list.some(z=>(z===P||z.k==='trial'||z.k==='quest'&&!P.visited.includes(z.id)||!z.k&&(z.locked||z.ally||z===hover||z===target))&&abs(o.x-z.x)<(k==='pillar'?28:69)&&o.y>z.y&&o.y-z.y<(im.height/(im.factor||1)+18)/YS);
  drawSprite(im,x,y,1,fade?.23:1);
  if(k==='torch'||k==='fire')flame(x,y-(k==='fire'?6:39),x);
  if(k==='tent'){
@@ -208,7 +221,7 @@ function renderWorld(menu){
  lights.push([x,y-10,35,'#ffbb37',.27]);let l=floor(2+sin(tick*4)*2);box('#fff89f',x+7-l,y-17,l*2+1);box('#fff89f',x+7,y-17-l,1,l*2+1)}
  }
  }
- if(P)drawGemDrops();
+ if(P){drawGemDrops();renderGearDrops()}
  for(let t of drops)if(visible(t))drawSprite(icon('pot'),sx(t.x),sy(t.y)+4+sin(5*tick)*2,1,1,.7);
  // Dusk tint, pools of light, drifting embers.
  v.fillStyle='rgba(10,20,48,'+dim+')';v.fillRect(0,0,VW,VH);
@@ -275,5 +288,5 @@ function renderWorld(menu){
  let vign=v.createRadialGradient(VW/2,VH*.46,VH*.22,VW/2,VH*.46,VW*.61);
  vign.addColorStop(0,'#03141b00');vign.addColorStop(.63,'#06111b32');vign.addColorStop(1,'#040d19c3');v.fillStyle=vign;v.fillRect(0,0,VW,VH);
  if(blood>0){v.fillStyle='rgba(164,13,31,'+blood*.44+')';v.fillRect(0,0,VW,VH)}
- ctx.imageSmoothingEnabled=true;ctx.drawImage(scene,0,0,VW*unit,VH*unit);
+ ctx.imageSmoothingEnabled=false;ctx.drawImage(scene,0,0,VW*unit,VH*unit);
 }

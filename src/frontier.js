@@ -104,16 +104,22 @@ for(let h of hunts)h.threat=wildLevel(h.x,h.y)+4;
 function challenge(s){
  return s.hunt!=null?hunts[s.hunt].threat:s.boss?storyLevels[s.id]:wildLevel(s.sx??s.x,s.sy??s.y)
 }
+// This curve depends only on the encounter. Changing equipment never
+// rerolls enemies or raises a boss's damage in response to a purchase.
+function enemyLifeFactor(s,lv){
+ if(s.boss)return 1+min(7,3+lv/20)*.01;
+ return 1+(s.elite?.06:.04)*clamp((lv-10)/50,0,1)
+}
 function monsterStats(s){
  let lv=challenge(s),cy=P.cycle,base=foes[s.t];
  if(s.boss){
   const optional=s.hunt!=null;
-  const hp=optional?round(340*lv+4.9*lv*lv):base[1];
-  const hit=optional?5.15*lv+11:base[2];
-  return {lv,maxHp:round(hp*(1+.10*cy)),strength:hit/base[2]*(1+.08*cy),speed:1+lv*.003+cy*.014,trait:''}
+  const hp=optional?round(1.30*(340*lv+4.9*lv*lv)):base[1];
+  const hit=optional?round(1.20*(6.05*lv+12)):base[2];
+  return {lv,maxHp:round(hp*(1+.10*cy)*enemyLifeFactor(s,lv)),strength:hit/base[2]*(1+.08*cy),speed:1+lv*.003+cy*.014,trait:''}
  }
  const scale=1+(lv-1)*.135;
- return {lv,maxHp:round(base[1]*scale*(s.elite?1.77:1)*(1+.16*cy)),strength:(1+.105*(lv-1))*(1+.095*cy),
+ return {lv,maxHp:round(base[1]*scale*(s.elite?1.77:1)*(1+.16*cy)*enemyLifeFactor(s,lv)),strength:(1+.105*(lv-1))*(1+.095*cy)*(1+.36*clamp((lv-3)/57,0,1)),
   speed:min(1.39,1+.0048*lv+.026*cy),trait:s.elite?['Взрыв','Панцирь','Стужа'][floor(s.id/7)%3]:''}
 }
 function rewardXP(e){
@@ -142,5 +148,6 @@ function campMenu(){
  rule(cx,y+393,628);
  button(cx-330,y+420,321,46,'Сменить класс',()=>beginPicking('camp'));
  button(cx+10,y+420,321,46,'Новая охота  ·  '+(P.cycle+1)+' / 7',()=>transition('cycle'),false,P.cycle>=6||!P.kills.length);
- button(cx-169,y+490,338,45,'Вернуться',closePanel,true);
+ button(cx-330,y+482,321,46,'Мастерская Торена',()=>openMarket(),true);
+ button(cx+10,y+482,321,46,'Вернуться',closePanel);
 }

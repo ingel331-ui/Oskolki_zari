@@ -9,7 +9,7 @@ function arenaPoint(x,y,r=.82){
  return {x:throne.x+dx/f,y:throne.y+dy/f}
 }
 function setStage(inArena){
- P.arena=inArena;P.x=throne.x;P.y=throne.y+(inArena?139:0);
+ stopTrial();P.arena=inArena;P.x=throne.x;P.y=throne.y+(inArena?139:0);
  P.walk=P.step=P.cd=P.swing=P.hurt=P.dash=0;P.heading=inArena?0:4;P.inv=1.2;
  mark=hover=null;trail=[];aimAt=null;nt=shake=blood=0;zone=area(P);zt=inArena?0:2.4;
  camera={x:P.x,y:P.y};transition('play')
@@ -34,7 +34,7 @@ function telegraph(e){
  e.heading=e.aim;e.landing=arenaPoint(P.x,P.y,.85);
  e.arms=3+e.phase;
  if(e.pattern==='lances'){
-  const dmg=foes.lord[2]*e.strength*.91;
+  const dmg=foes.lord[2]*e.strength*1.04;
   e.origin={x:P.x,y:P.y};
   for(let i=0;i<2+e.phase;i++){
    const at=e.span+i*(.79-.04*e.phase);
@@ -44,12 +44,12 @@ function telegraph(e){
  tone(255,450,.31,.032,'triangle')
 }
 function coolRoc(e){
- e.stage='rest';e.clock=(e.pattern==='leap'?1.78:1.30)-(e.phase-1)*.15;
+ e.stage='rest';e.clock=(e.pattern==='leap'?1.45:1.02)-(e.phase-1)*.16;
  e.airborne=false;e.alt=0;e.heading=angle(e,P)
 }
 function rocBolt(e,a,speed,fraction){
  let o={x:e.x+cos(a)*24,y:e.y+sin(a)*24};
- shot(o,a,speed,foes.lord[2]*e.strength*fraction,true,e.phase===3?'#ff6960':'#ffae3c',3.25,'bolt');
+ shot(o,a,speed,bossImpact(e,foes.lord[2]*e.strength*fraction),true,e.phase===3?'#ff6960':'#ffae3c',3.25,'bolt');
  e.flash=.078
 }
 function updateRoc(e,dt){
@@ -60,7 +60,8 @@ function updateRoc(e,dt){
  }
  for(let k of ['hurt','hex','guardBreak','flash'])e[k]=max(0,e[k]-dt);
  let phase=bossPhase(e);
- if(phase>e.phase){e.phase=phase;num(e,'Фаза '+phase,'#ffca76');blast(e,'#ff8d37',22);tone(130,46,.68,.09)}
+ if(phase>e.phase){e.phase=phase;startMarks(e);num(e,'Фаза '+phase,'#ffca76');blast(e,'#ff8d37',22);tone(130,46,.68,.09)}
+ phaseMarks(e,dt,true);
  let hit=foes.lord[2]*e.strength;
  e.clock-=dt;e.rotor+=dt*(e.stage==='fire'?17:e.stage==='warn'?8:1.35);
  if(e.stage==='rest'){
@@ -82,19 +83,19 @@ function updateRoc(e,dt){
    let size=71+4*phase;
    effect('wave',e.x,e.y,'#ff9856',.41,0,size);
    shake=5;blast(e,'#ffb145',24);tone(130,35,.41,.12,'triangle');
-   if(dist(e,P)<size)damage(hit);
-   for(let i=0;i<8+2*phase;i++)rocBolt(e,e.aim+i*TAU/(8+2*phase),132,.62);
+   if(dist(e,P)<size)damage(bossImpact(e,hit*1.12));
+   for(let i=0;i<8+2*phase;i++)rocBolt(e,e.aim+i*TAU/(8+2*phase),154,.69);
    coolRoc(e);return
   }
   e.stage='fire';e.burst=0
  }
  if(e.stage!=='fire')return;
  e.burst-=dt;if(e.burst>0)return;
- let k=e.volley++,speed=179+phase*17;
+ let k=e.volley++,speed=193+phase*20;
  if(e.pattern==='spiral'){
   const n=e.arms;
   e.heading=e.aim+e.side*k*.174;
-  for(let i=0;i<n;i++)rocBolt(e,e.heading+i*TAU/n,137+phase*9,.58);
+  for(let i=0;i<n;i++)rocBolt(e,e.heading+i*TAU/n,154+phase*10,.66);
   if(k%3===0)tone(350,76,.12,.041,'triangle');
   e.burst=.17-.012*phase;
   if(k>=9+phase*2)coolRoc(e);
@@ -103,7 +104,7 @@ function updateRoc(e,dt){
  if(e.pattern==='lances'){
   // One narrow burst per lane, rotating with the floor markings.
   e.heading=e.aim+k*e.side*PI/(e.arms-1);
-  for(let i=-1;i<=1;i++)rocBolt(e,e.heading+i*.28,speed,.58);
+  for(let i=-1;i<=1;i++)rocBolt(e,e.heading+i*.28,speed,.68);
   tone(230,41,.12,.042,'triangle');
   e.burst=.79-.04*(e.arms-3);
   if(k>=e.arms-2)coolRoc(e);
@@ -111,23 +112,38 @@ function updateRoc(e,dt){
  }
  if(e.pattern==='sweep'){
   let count=15+phase*4;
+  // The last phase sweeps back over the sector instead of pausing.
+  if(phase===3&&k>=count){
+   const pass=k-count;
+   e.heading=e.aim+e.side*(1.04-2.08*pass/16);
+   rocBolt(e,e.heading,speed+33,.78);
+   e.burst=.088;
+   if(pass%2===0)tone(222,53,.08,.047,'triangle');
+   if(pass===16)coolRoc(e);
+   return
+  }
   e.heading=e.aim+e.side*(-1.04+2.08*k/(count-1));
-  rocBolt(e,e.heading,speed+33,.68);
-  if(phase>=2&&k%4===0)rocBolt(e,e.heading-e.side*.37,speed,.58);
+  rocBolt(e,e.heading,speed+33,.78);
+  if(phase>=2&&k%4===0)rocBolt(e,e.heading-e.side*.37,speed,.68);
   e.burst=.104-phase*.009;
   if(k%2===0)tone(218,51,.09,.053,'triangle');
-  if(k+1>=count)coolRoc(e)
+  if(k+1>=count&&phase<3)coolRoc(e)
  }else if(e.pattern==='fan'){
   let count=7+phase*2;
-  for(let i=0;i<count;i++)rocBolt(e,e.aim+(i-(count-1)/2+(k%2?.5:0))*.212,speed,.77);
+  if(k>0&&phase>=2){
+   const d=angle(e,P)-e.aim;
+   e.aim+=clamp(atan2(sin(d),cos(d)),-.32,.32);
+   e.heading=e.aim
+  }
+  for(let i=0;i<count;i++)rocBolt(e,e.aim+(i-(count-1)/2+(k%2?.5:0))*.212,speed,.86);
   e.burst=.52-phase*.04;tone(174,42,.18,.08,'triangle');
   if(k>=1+phase)coolRoc(e)
  }else{
   let p=arenaPoint(P.x,P.y,.97);
-  hazard(p.x,p.y,48,.98,hit*.94);
+  hazard(p.x,p.y,48,.98,bossImpact(e,hit*.96));
   if(phase>1){
    let a=e.aim+k*2.4,q=arenaPoint(p.x+114*cos(a),p.y+114*sin(a),.93);
-   hazard(q.x,q.y,39,1.14,hit*.78)
+   hazard(q.x,q.y,39,1.14,bossImpact(e,hit*.72))
   }
   tone(390,160,.32,.033);e.burst=.52-phase*.04;
   if(k>=3+phase)coolRoc(e)
@@ -404,6 +420,8 @@ function rocWarning(e){
 }
 function rocHUD(e){
  let label=e.stage==='rest'?(e.serial?'Перегрев  ·  Урон по боссу +18%':'К бою!'):attacks[e.pattern];
+ if(e.stage!=='rest'&&e.pattern==='sweep'&&e.phase===3)label=e.volley>=27?'Обратная очередь':'Двойная очередь';
+ if(e.stage!=='rest'&&e.pattern==='fan'&&e.phase>=2)label='Веер с доводкой';
  let c=e.stage==='rest'?mint:e.stage==='warn'?sand:'#ff9273';
  plate(W/2-185,79,370,32,'#070b15e6','#59445b',5);
  center('Фаза '+e.phase+'   ◆   '+label,W/2,95,16,c,false,true,353);
@@ -420,7 +438,8 @@ function gatePanel(){
   center(shrines[i].name,u+108,v+42,17,c,true,true);
   center(done?'Осколок получен':'Страж  ·  Ур. '+storyLevels[i],u+108,v+68,16,done?mint:sand)
  }
- center(P.won?'Повторный бой. Награда за победу уже получена.':open?'Три осколка собраны. Вход открыт.':'Соберите все три осколка, чтобы открыть проход.',cx,y+274,20,open?mint:cream,true,true);
+ if(open&&!P.won)button(cx-216,y+252,432,40,'Голос из Звонцов  ·  Прочесть [C]',()=>readPage('truth'),taleUnread('truth'));
+ else center(P.won?'За повторную победу вы получите «Перо грозы».':'Соберите все три осколка, чтобы открыть проход.',cx,y+274,20,open?mint:cream,true,true);
  center('Ваш уровень — '+P.level+'. Перед боем восстановятся здоровье и мана.',cx,y+317,17,cream);
  center('Покинуть арену можно клавишей E. Следующая попытка начнётся заново.',cx,y+348,16,faint);
  button(x+53,y+407,247,53,'Назад',closePanel);
