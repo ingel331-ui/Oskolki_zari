@@ -9,21 +9,21 @@ const sigils=[
  ['Янтарная пыль',900,'#ffac4c',{weapon:12},'Урон оружием +12%','Урон обычных атак +12%','Действует и на усиленные удары.'],
  ['Северный лёд',1600,'#78ddff',{taken:-9,speed:-6},'Входящий урон −9%','Входящий урон −9%','Скорость бега −6%'],
  ['Цветение',3000,'#95ec84',{life:6,healing:15},'Здоровье +6%','Максимум здоровья +6%','Лечение в бою +15% (кроме зелий)'],
- ['Звёздная ночь',5000,'#bc97ff',{spell:12,regen:-15},'Урон умений +12%','Урон умений и скелетов +12%','Восстановление маны в секунду −15%'],
+ ['Звёздная ночь',5000,'#bc97ff',{spell:12,regen:-15},'Урон умений +12%','Урон умений +12%','Восстановление маны в секунду −15%'],
  ['Багровый след',7500,'#ff6073',{crit:9,speed:6},'Крит. шанс +9 п. п.','Шанс крита +9 п. п.','Скорость бега +6%'],
  ['Восход',10000,'#ffdc76',{out:13,taken:10},'Весь урон +13%','Весь наносимый урон +13%','Входящий урон +10%'],
  ['Венец восьми',0,'#71ffe1',{hunt:8,dash:-12},'Урон по элите и боссам +8%','Урон по боссам и элите +8%','Перезарядка рывка −12%']
 ];
 function auraFactor(key,id=P.aura){return 1+(sigils[id]?.[3][key]||0)*.01}
-function critRate(id=P.aura){return (talent(0,0)?23:12)+P.equip.crit+(sigils[id][3].crit||0)}
+function critRate(id=P.aura){return (12+arms(2))+P.equip.crit+(sigils[id][3].crit||0)}
 function runSpeed(id=P.aura){return kit().speed*auraFactor('speed',id)*gearFactor('speed')}
-function manaPerSec(id=P.aura){return ((P.job===1?8.3:6.9)+(talent(0,2)?4:0))*auraFactor('regen',id)*gearFactor('regen')}
-function dashDelay(id=P.aura){return (talent(1,1)?1.02:1.45)*auraFactor('dash',id)*gearFactor('dash')}
-function damageTaken(id=P.aura){return (talent(0,1)?.87:1)*(1-armorPercent()*.01)*auraFactor('taken',id)*gearFactor('taken')}
+function manaPerSec(id=P.aura){return (6.9+arms(5))*auraFactor('regen',id)*gearFactor('regen')}
+function dashDelay(id=P.aura){return (1.45*((1-.05*arms(7))*(1-.01*legacyRank(13))))*auraFactor('dash',id)*gearFactor('dash')}
+function damageTaken(id=P.aura){return (1-.0065*legacyRank(1))*(legacyRank(16)&&P.hp<hpMax()*.35?.8:1)*(1-.01*arms(1))*(1-armorPercent()*.01)*auraFactor('taken',id)*gearFactor('taken')}
 function attackPreview(i=P.aura){
- return round((power()+(P.job===1?2+P.mind*2:0))*(trained(10)?1.15:1)*auraFactor('weapon',i)*gearFactor('weapon')*auraFactor('out',i))
+ return round(power()*weaponMastery()*auraFactor('weapon',i)*gearFactor('weapon')*auraFactor('out',i))
 }
-function skillPreview(i=P.aura){return round(magic()*auraFactor('spell',i)*gearFactor('spell')*auraFactor('out',i))}
+function skillPreview(i=P.aura){return round(magic()*spellMastery()*auraFactor('spell',i)*gearFactor('spell')*auraFactor('out',i))}
 function statNumber(v){return String(round(v*100)/100).replace('.',',')}
 function compareSigil(i){
  const a=P.aura;
@@ -103,7 +103,7 @@ function marketLots(){
  if(shopPage===0){
   const spent=P.force+P.mind+P.vital;
   return [
-   {title:kit().weapon+'  +'+P.blade,icon:kit().basic,color:'#f8c882',cost:36+45*P.blade,desc:['+6 к урону оружием за ступень.','Заточка общая для трёх классов.'],locked:P.blade>=4?'Максимум':null,apply:()=>P.blade++},
+   {title:kit().weapon+'  +'+P.blade,icon:kit().basic,color:'#f8c882',cost:36+45*P.blade,desc:['+6 к урону оружием за ступень.','Заточка общая для обоих классов.'],locked:P.blade>=4?'Максимум':null,apply:()=>P.blade++},
    {title:'Доспехи  +'+P.armor,icon:'ward',color:'#87ceff',cost:48+45*P.armor,desc:['Защита сейчас   '+armorPercent()+'%','После улучшения   '+min(32,armorPercent()+8)+'%'],locked:P.armor>=4?'Максимум':null,apply:()=>P.armor++},
    {title:'Лечебное зелье',icon:'pot',color:'#ff8379',cost:14,desc:['Восстанавливает 56% здоровья.','В сумке   '+P.potions+' шт.'],apply:()=>P.potions++},
    {title:'Перераспределение',icon:'dash',color:'#7fe1c5',cost:360,desc:['Вернёт очки силы, магии и стойкости.','Очков к возврату   '+spent,'Распределите их заново в меню I.'],locked:!spent?'Нет вложенных очков':null,apply:()=>{
@@ -112,7 +112,7 @@ function marketLots(){
   ]
  }
  if(shopPage===1){
-  const ids=[...Array.from({length:6},(_,k)=>6*P.job+k),...supportPool[P.job].map(k=>18+k)];
+  const ids=[...Array.from({length:6},(_,k)=>6*P.job+k),...supportPool[P.job].map(k=>supportStart+k)];
   return ids.map(id=>{
    const q=P.grades[id],cost=polishPrice[q]||0;
    return {title:stoneName(id),gem:id,q,cost,color:jewelColors[q]||faint,
@@ -125,7 +125,7 @@ function marketLots(){
   return [
    {title:'Наставник',cost:600,icon:'fire',color:'#ffc770',desc:['+30% опыта за следующие 100 побед','над обычными и элитными врагами.',P.lessons?'Осталось побед   '+P.lessons:'Награды за боссов не меняются.'],
     locked:P.lessons?'Заказ действует':null,apply:()=>P.lessons=100},
-   {title:'Сборщик пыли',cost:900,icon:'siphon',color:'#b098ff',desc:['+2 пыли за каждый из следующих','40 камней, выпавших в бою.',P.sifting?'Осталось камней   '+P.sifting:'Всего дополнительно   80 пыли'],
+   {title:'Сборщик пыли',cost:900,icon:'dust',color:'#b098ff',desc:['+2 пыли за каждый из следующих','40 камней, выпавших в бою.',P.sifting?'Осталось камней   '+P.sifting:'Всего дополнительно   80 пыли'],
     locked:P.sifting?'Заказ действует':null,apply:()=>P.sifting=40},
    {title:'Разведка тайников',cost:30*remaining.length,icon:'snipe',color:'#86e9b8',
     desc:['Показать ближайшие сундуки на M.','Щёлкните по золотому знаку на карте.',P.survey.length?'Осталось тайников   '+P.survey.length:'Тайников   '+remaining.length+'   ·   по 30 монет'],
@@ -186,7 +186,7 @@ function winDuel(e){
 }
 function leaveDuel(){
  const d=P.duel;if(!d)return;
- setStage(false);P.duel=null;P.x=d.x;P.y=d.y;camera={x:P.x,y:P.y};zone=area(P);
+ setStage(false);P.duel=null;P.x=d.x;P.y=d.y;resetWolf();camera={x:P.x,y:P.y};zone=area(P);
  respawn();rest();openMarket(4);pickLot(d.i);
  shopMessage=d.paid?'Билет сохранён':'Награда   +'+d.dust+' пыли'
 }

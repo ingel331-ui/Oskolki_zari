@@ -3,6 +3,7 @@
 // must fit between the arch supports. Both sides use this for aiming.
 function clearWay(from,to){
  if(P?.arena)return true;
+ if(P?.peaks)return peakClear(from,to);
  const x=from.x,y=from.y,dx=to.x-x,dy=to.y-y,l2=dx*dx+dy*dy;
  if(!l2)return true;
  if(wallBuilt&&throughStockade(x,y,dx,dy))return false;

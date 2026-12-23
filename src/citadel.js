@@ -12,7 +12,7 @@ function setStage(inArena){
  stopTrial();P.arena=inArena;P.x=throne.x;P.y=throne.y+(inArena?139:0);
  P.walk=P.step=P.cd=P.swing=P.hurt=P.dash=0;P.heading=inArena?0:4;P.inv=1.2;
  mark=hover=null;trail=[];aimAt=null;nt=shake=blood=0;zone=area(P);zt=inArena?0:2.4;
- camera={x:P.x,y:P.y};transition('play')
+ resetWolf();camera={x:P.x,y:P.y};transition('play')
 }
 function enterCitadel(){
  if(!P||P.arena||P.seals.length!==3||dist(P,stormGate)>64)return;
@@ -58,7 +58,7 @@ function updateRoc(e,dt){
   let a=angle(e,P),p=arenaPoint(e.x+33*cos(a),e.y+33*sin(a),.998);
   P.x=p.x;P.y=p.y
  }
- for(let k of ['hurt','hex','guardBreak','flash'])e[k]=max(0,e[k]-dt);
+ for(let k of ['hurt','guardBreak','flash'])e[k]=max(0,e[k]-dt);
  let phase=bossPhase(e);
  if(phase>e.phase){e.phase=phase;startMarks(e);num(e,'Фаза '+phase,'#ffca76');blast(e,'#ff8d37',22);tone(130,46,.68,.09)}
  phaseMarks(e,dt,true);
@@ -83,6 +83,7 @@ function updateRoc(e,dt){
    let size=71+4*phase;
    effect('wave',e.x,e.y,'#ff9856',.41,0,size);
    shake=5;blast(e,'#ffb145',24);tone(130,35,.41,.12,'triangle');
+   if(wolfAlive()&&dist(e,wolf)<size)hurtWolf(bossImpact(e,hit*1.12));
    if(dist(e,P)<size)damage(bossImpact(e,hit*1.12));
    for(let i=0;i<8+2*phase;i++)rocBolt(e,e.aim+i*TAU/(8+2*phase),154,.69);
    coolRoc(e);return

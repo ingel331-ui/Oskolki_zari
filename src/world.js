@@ -22,7 +22,7 @@ function biome(x,y){
  return 0
 }
 const names=['Мшистое редколесье',...shrines.map(o=>o.name)];
-function area(o){return o.arena?'Небесная цитадель':insideTown(o)?camp.name:dist(o,ruin)<170?ruin.name:names[biome(o.x,o.y)]}
+function area(o){if(o.peaks)return o.arena?'Костяной престол':'Горы  ·  '+peakNames[peakRegion(o.y)];return o.arena?'Небесная цитадель':insideTown(o)?camp.name:dist(o,ruin)<170?ruin.name:names[biome(o.x,o.y)]}
 const roads=[];
 function road(...pts){
  for(let i=1;i<pts.length;i++){

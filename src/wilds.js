@@ -73,7 +73,7 @@ const wolfCoats={
 };
 function wolfSprite(t,frame,act){
  return sprite('wolf.'+t+'.'+frame+'.'+act,108,100,()=>{
-  const p=wolfCoats[t],j=[0,1,0,-1,0][frame],a=t==='alphawolf',y=-19-abs(j)+(act?2:0);
+  const p=t==='companion'?['#0d2234','#28576a','#689797','#bcdfcf','#fffbdb','#95fff3']:wolfCoats[t],j=[0,1,0,-1,0][frame],a=t==='alphawolf',y=-19-abs(j)+(act?2:0);
   if(a)g.scale(1.17,1.17);
   // Separate far legs, shifting shoulders, plume and hinged jaw.
   for(let z of [-1,1])for(let d of [-1,1]){
@@ -117,6 +117,10 @@ function wolfSprite(t,frame,act){
   if(act){poly(p[0],16,5,31,3,31,8,26,11,17,8);ln(p[3],17,7,27,10,2)}
   box(bone,25,4,2,act?4:3);
   if(t==='redwolf')for(const x of [20,26])poly('#fff5dc',x,4,x+3,4,x+1,14);
+  if(t==='companion'){
+   ln('#542917',7,-11,10,9,6);ln('#fbb64b',7,-11,10,9,4);ln('#fff1a0',7,-10,8,1,1);
+   poly('#0b303a',10,2,16,7,11,15,6,8);poly('#4ff5d3',10,4,14,7,11,12,8,8);box('#fffaba',10,6,2,3)
+  }
   if(t==='moonwolf')box('#7effff',12,-6,3,3);
   if(a){box('#e3a447',10,-8,2,16);box('#ffdd6c',9,6,6,4);box('#ff3525',11,7,3,2)}
   g.restore()

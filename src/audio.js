@@ -16,7 +16,7 @@ const scores=(()=>{
  let owner=null,battle=-1,hold=0,candidate=-1,since=0,lastScan=-100,auto=0;
  function location(){
   if(!P)return 0;
-  if(mode==='win')return 16;
+  if(mode==='win'||mode==='summit')return 16;
   if(mode==='dead')return 17;
   if(P.arena)return 15;
   if(insideTown(P)){battle=-1;hold=0;return 1}
@@ -30,6 +30,7 @@ const scores=(()=>{
   if(time<hold&&battle>=0)return battle;
   if(insideTown(P))return 1;
   if(dist(P,ruin)<170)return 11;
+  if(P.peaks)return [10,4,11,9][peakRegion(P.y)];
   const land=biome(P.x,P.y);return land<9?2+land:[7,3,9,4][land-9]
  }
  function choose(now,force=false){

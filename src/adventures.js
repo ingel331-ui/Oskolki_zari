@@ -58,9 +58,9 @@ function newStories(task,goal){
  task(30,'Следы четырнадцати','Следопыт  ·  Все земли',
   ['Узнайте повадки стаи в бою. Для зачёта важны разные','виды. В бестиарии [H] отмечены ваши победы.'],
   goal('Победить разные виды волков','species',seeds.filter(e=>isWolf(e.t)),10));
- task(6,'Три обличья','Торен  ·  Круг у деревни',
-  ['Одолейте духа каждым из трёх классов. Меняйте класс','у костра в Звонцах и возвращайтесь к кругу.'],
-  goal('Победить духа разными классами','drills',[itinerary[28][0]],3));
+ task(6,'Меч и лук','Торен  ·  Круг у деревни',
+  ['Одолейте духа воином и стрелком в любом порядке.','Сменить героя можно у костра в Звонцах.'],
+  goal('Победить духа разными классами','drills',[itinerary[28][0]],professions.length));
  task(40,'Звёздный ливень','Нэрис  ·  Восточный круг',
   ['Продержитесь 16 секунд в кольце, уклоняясь от звёзд.','Три попадания или выход за границу прервут попытку.'],feat(29,'Выдержать звёздный ливень'));
  task(44,'Последний караул','Следопыт  ·  Западный рубеж',
@@ -71,7 +71,7 @@ function newStories(task,goal){
 }
 function trialHint(o){
  const id=o.id;
- if(P.completed.includes(id)||P.feats.includes(id)||id===28&&P.drills.length===3)return false;
+ if(P.completed.includes(id)||P.feats.includes(id)||id===28&&P.drills.length>=professions.length)return false;
  if(!trial)return o.stage===0;
  return id===trial.id&&(id===24||id===25)&&o.stage===1
 }
@@ -182,7 +182,7 @@ function trialReadout(a){
 function showStation(o){
  if(!P||P.arena)return false;
  if(trial&&trial.id===o.id)return !o.stage||o.stage===trial.stage;
- return !o.stage&&!P.feats.includes(o.id)&&!(o.id===28&&P.drills.length===3)&&!P.completed.includes(o.id)
+ return !o.stage&&!P.feats.includes(o.id)&&!(o.id===28&&P.drills.length>=professions.length)&&!P.completed.includes(o.id)
 }
 function paintStation(o,x,y,lights){
  const active=trial?.id===o.id,c=active?'#ffe593':'#72f1e2',z=y-45+sin(tick*2.5+o.id)*2;

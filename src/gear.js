@@ -14,9 +14,9 @@ const bonusLabels={weapon:'Урон оружием',mana:'Мана',hp:'Здор
 const gearTier=['Обычное','Необычное','Редкое','Эпическое','Легендарное'];
 let armPick=0,armConfirm=false,gearToast=null,gearFlash=[],newArm=false;
 function emptyGear(){return {outfit:Array(24).fill(0),attire:Array(6).fill(-1),ore:0}}
-const family=i=>floor(i/6),gearLevel=k=>1+(k-1)%100,gearGrade=k=>floor((k-1)/100);
+const family=i=>floor(i/6),gearLevel=k=>1+(k-1)%300,gearGrade=k=>floor((k-1)/300);
 function pieceName(i){return (i%6?slotNames[i%6]:kit().weapon)+' '+suits[family(i)][1]}
-function gearScore(k){return k?gearLevel(k)+17*gearGrade(k):0}
+function gearScore(k){return k?min(100,gearLevel(k))+.54*max(0,gearLevel(k)-100)+17*gearGrade(k):0}
 function gearValue(i,k){
  if(!k)return 0;
  const s=i%6;
@@ -28,9 +28,8 @@ function gearLine(i,k){let key=gearKeys[i%6];return bonusLabels[key]+'  +'+statN
 function readGear(n,o){
  n.ore=Number.isSafeInteger(o.ore)?clamp(o.ore,0,999999):0;
  n.outfit=Array.from({length:24},(_,i)=>{
-  const k=o.outfit?.[i];return Number.isInteger(k)&&k>0&&k<=500?k:0
+  const k=o.outfit?.[i];return Number.isInteger(k)&&k>0&&k<=1500?k:0
  });
- if(!Array.isArray(o.outfit)&&n.opened.includes(0)){n.outfit[0]=101;n.outfit[3]=1}
  n.attire=Array.from({length:6},(_,s)=>{
   const i=o.attire?.[s];return Number.isInteger(i)&&i>=0&&i<24&&i%6===s&&n.outfit[i]?i:-1
  })
@@ -58,8 +57,8 @@ function refreshEquipment(){
 function gainGear(i,k,o,silent=false){
  const old=P.outfit[i];
  // A rarer version survives a tie. A legendary blueprint is permanent.
- if(old&&gearGrade(old)===4&&gearGrade(k)<4&&gearScore(k)>gearScore(old))k=400+gearLevel(k);
- if(old&&gearGrade(k)===4&&gearGrade(old)<4&&gearScore(k)<gearScore(old))k=400+gearLevel(old);
+ if(old&&gearGrade(old)===4&&gearGrade(k)<4&&gearScore(k)>gearScore(old))k=1200+gearLevel(k);
+ if(old&&gearGrade(k)===4&&gearGrade(old)<4&&gearScore(k)<gearScore(old))k=1200+gearLevel(old);
  const replace=!old||gearScore(k)>gearScore(old)||gearScore(k)===gearScore(old)&&gearGrade(k)>gearGrade(old);
  const salvage=replace?old:k,ore=salvage?gearGrade(salvage)+1:0;
  P.ore+=ore;
@@ -83,21 +82,21 @@ function gainGear(i,k,o,silent=false){
 function rollEquipment(o,boxLoot=false,duel=0){
  if(o.trialUnit)return;
  if(boxLoot&&o.id===0){
-  gainGear(3,1,o,true);gainGear(0,101,o);newArm=true;armPick=0;
-  gearToast={i:0,k:101,ore:0,scrap:false,tag:'Оружие и перчатки',life:7};
+  gainGear(3,1,o,true);gainGear(0,301,o);newArm=true;armPick=0;
+  gearToast={i:0,k:301,ore:0,scrap:false,tag:'Оружие и перчатки',life:7};
   return
  }
  // Independent RNG avoids changing the sequence for critical strikes, AI and gems.
  const r=rng(Math.imul(o.id+97,1597334677)^Math.imul(P.cycle+41,381201581)^
     (boxLoot?397921:0)^Math.imul(duel+5,1186810291));
- if(!boxLoot&&!o.boss&&P.kills.length>0&&r()>(o.elite?.48:.105))return;
- const level=clamp(boxLoot?min(wildLevel(o.x,o.y),P.level+5):o.lv,1,100);
+ if(!boxLoot&&!o.boss&&(P.peaks?P.peakKills:P.kills).length>0&&r()>(o.elite?.48:.105))return;
+ const level=clamp(boxLoot?min(wildLevel(o.x,o.y),P.level+5):o.lv,1,300);
  const luck=level*.001+P.cycle*.007+(o.elite?.06:0)+(boxLoot?.05:0),v=r();
  let q=v<.007+luck*.09?4:v<.041+luck*.54?3:v<.17+luck?2:v<.52+luck?1:0;
  if(boxLoot||o.elite)q=max(1,q);
- if(o.boss)q=max(o.t==='lord'?4:o.hunt!=null||o.lv>=60?3:2,q);
+ if(o.boss)q=max(o.t==='lord'||o.t==='frostwyrm'?4:o.hunt!=null||o.lv>=60?3:2,q);
  const i=floor(r(24));
- gainGear(i,q*100+level,o)
+ gainGear(i,q*300+level,o)
 }
 function gearUpdate(dt){
  if(gearToast&&(gearToast.life-=dt)<=0)gearToast=null;
@@ -127,9 +126,9 @@ function smithOffer(i){
  // The best quality only drops in the world. The smith can bring a
  // legendary item up to the hero's level without changing its grade.
  const grade=q<0?1:q<3?q+1:q;
- let code=grade*100+max(l,min(100,P.level));
+ let code=grade*300+max(l,min(300,P.level));
  if(k&&gearValue(i,code)===gearValue(i,k))code=k;
- const ore=[4,6,11,20,26][grade],cost=[90,140,360,780,1120][grade]+min(P.level,100)*4;
+ const ore=[4,6,11,20,26][grade],cost=[90,140,360,780,1120][grade]+min(P.level,300)*4;
  const blocked=P.arena||!inSanctuary();
  return {ore,cost,code,blocked,can:!blocked&&code!==k&&P.ore>=ore&&P.gold>=cost}
 }
@@ -169,10 +168,6 @@ function pieceSprite(i){
    poly(metal,-8,4,10,-14,15,-15,-5,7);ln('#ffffff',-7,4,11,-14,1);
    ln(a,-4,6,13,-11,2);ln(edge,-13,0,0,13,5);ln(gold,-13,0,0,13,3);ln(hi,-12,-1,1,12,1);
    stone(-6,6);box(a,-17,13,4,4)
-  }else if(slot===0&&j===1){
-   ln(edge,-12,16,8,-11,7);ln('#955134',-12,16,8,-11,4);ln(hi,-13,15,7,-12,1);
-   poly(d,2,-18,6,-7,15,-8,18,-14,17,-2,6,-1,-2,-9);
-   ln(gold,-1,-13,5,-3,3);ln(gold,5,-3,15,-5,3);ln(hi,15,-5,17,-12,2);stone(9,-12);stone(0,0)
   }else if(slot===0){
    ln(hi,-14,-17,11,17);ln(edge,-15,-17,-3,-15,5);ln(edge,-3,-15,11,-4,7);ln(edge,11,-4,11,17,5);
    ln(gold,-15,-17,-3,-15,3);ln(b,-3,-15,11,-4,5);ln(a,-4,-16,11,-5,2);ln(gold,11,-4,11,17,3);
@@ -350,7 +345,7 @@ function gearPanel(){
   }
   button(D+18,y+455,305,44,P.arena?'Бой на арене':eq?'Снять    [E]':'Надеть    [E]',wearPiece,!eq&&!!code&&!P.arena,!code||P.arena);
   const maxed=offer.code===code;
-  center(maxed?(gearGrade(code)===4?(P.level>=100?'Максимальный бонус':'Поднимите уровень героя'):'Легендарные вещи ищите в добыче'):offer.blocked?'Ковка в Звонцах и у путевых огней':offer.cost+' монет   ·   '+offer.ore+' лома',dc,y+521,15,offer.can?sand:faint,false,false,316);
+  center(maxed?(gearGrade(code)===4?(P.level>=300?'Максимальный бонус':'Поднимите уровень героя'):'Легендарные вещи ищите в добыче'):offer.blocked?'Ковка в Звонцах и у путевых огней':offer.cost+' монет   ·   '+offer.ore+' лома',dc,y+521,15,offer.can?sand:faint,false,false,316);
   button(D+18,y+540,305,39,maxed?'Предел ковки':code?'Улучшить у Торена':'Выковать у Торена',forgePiece,false,!offer.can)
  }
  button(L,y+610,225,40,'Герой   [U]',()=>openTab('hero'));

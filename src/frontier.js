@@ -111,6 +111,7 @@ function enemyLifeFactor(s,lv){
  return 1+(s.elite?.06:.04)*clamp((lv-10)/50,0,1)
 }
 function monsterStats(s){
+ if(s.peak)return peakStats(s);
  let lv=challenge(s),cy=P.cycle,base=foes[s.t];
  if(s.boss){
   const optional=s.hunt!=null;
@@ -123,6 +124,7 @@ function monsterStats(s){
   speed:min(1.39,1+.0048*lv+.026*cy),trait:s.elite?['Взрыв','Панцирь','Стужа'][floor(s.id/7)%3]:''}
 }
 function rewardXP(e){
+ if(e.peak)return peakXP(e);
  if(e.boss)return (e.hunt!=null?50:90)*e.lv;
  const difference=max(0,P.level-e.lv-10);
  const factor=max(.2,1-difference*.042);
@@ -142,7 +144,7 @@ function campMenu(){
  let opts=[camp,...shrines.slice(0,3).filter((s,i)=>P.seals.includes(i)),...hunts.filter(h=>P.hunts.includes(h.id)),...posts.filter(h=>P.posts.includes(h.post))].filter(s=>dist(P,s)>135);
  let [x,y]=panel(1040,566,'Путевые огни'),cx=W/2;
  center('Запас зелий, мана и здоровье восстановлены.',cx,y+112,18,mint);
- center('Открыто путевых огней в дальних землях   ·   '+P.posts.length+' / 4',cx,y+146,17,faint);
+ text('Путевые огни   ·   '+P.posts.length+' / 4',x+60,y+144,17,faint);button(x+678,y+121,311,42,'Горы   ◆   Ур. 100–250',()=>transition('ascent'),true);
  opts.forEach((s,i)=>button(x+39+i%3*325,y+181+floor(i/3)*52,311,40,s.name,()=>travel(s)));
  if(!opts.length){rule(cx,y+252,366);center('Победите стража, выполните охоту или зажгите путевой огонь [E].',cx,y+292,18,sand)}
  rule(cx,y+393,628);

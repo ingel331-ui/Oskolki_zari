@@ -68,7 +68,7 @@ function title(){
  button(x-155,y+183,310,47,'Загрузить из файла',importSave);
  if(saved)center(professions[saved.job].name+'   ◆   Ур. '+saved.level+'   ◆   '+area(saved),x,y+266,17,sand,true,false,480)
  }
- text(importErr||'Осколки зари    ◆    Версия 4.11',44,H-33,16,importErr?'#ff8c74':'#e4c28b','left',true);
+ text(importErr||'Осколки зари    ◆    Версия 4.13',44,H-33,16,importErr?'#ff8c74':'#e4c28b','left',true);
  button(W-256,H-67,164,40,'Музыка  [L]',soundMenu);soundButton(W-76,H-68)
 }
 function soundButton(x,y){
@@ -97,7 +97,7 @@ function hud(){
   if(e===hover||target===e)center((e.elite?'★ ':'')+(e.trialUnit&&trial?.id===28?'Дух круга':foes[e.t][0])+'  ·  Ур. '+e.lv+(e.trait?' · '+e.trait:'')+(guarding(e)?'  •  Блок':''),x,y-14,16,e.elite?sand:cream,true,true)
  }
  }}
- if(!P.arena)for(let o of points){
+ if(!P.arena&&!P.peaks)for(let o of points){
  if((o.name&&townKinds.has(o.k)||o.k==='smith'||o.k==='sage'||o.k==='relic'&&!P.rune)&&dist(P,o)<299){
  let x=sx(o.x)*unit,y=(sy(o.y)-61)*unit;
  if(o.k==='sage'&&(!P.talk||P.rune===1)){diamond(x,y-12,14,'#382714',sand);center('!',x,y-11,19,'#ffe9a7',true,true)}
@@ -129,7 +129,7 @@ function hud(){
  plate(W/2-218,17,436,56,'#08111ae6');center(foes[boss.t][0]+'   ·   Ур. '+boss.lv,W/2,37,21,sand,true,true,397);
  bar(W/2-200,53,400,14,boss.health/boss.maxHp,'#b42a42','#fb8654');
  center(Math.ceil(boss.health)+' / '+boss.maxHp,W/2,60,13,'#fff0d7',false,true);
- if(boss.t==='lord')rocHUD(boss);
+ if(boss.peak)peakBossHUD(boss);else if(boss.t==='lord')rocHUD(boss);
  else{
   const [name,c]=techniques[boss.t],active=boss.chant>0;
   const moveName={ring:'Кольцо снарядов',shot:'Залп',hit:'Тяжёлый удар'};
@@ -148,17 +148,17 @@ function hud(){
  bar(x+60,y+11,209,25,P.hp/hpMax(),'#b52338','#ff6b55');bar(x+60,y+40,209,21,P.mp/mpMax(),'#1b6eaa','#47c8ff');
  center(Math.ceil(P.hp)+' / '+hpMax(),x+168,y+24,15,'white',false,true);
  center(floor(P.mp)+' / '+mpMax(),x+168,y+51,14,'white',false,true);
- rect(x+62,y+68,203,4,'#455158');rect(x+62,y+68,203*P.xp/limit(),4,sand);
+ rect(x+62,y+68,203,4,'#455158');rect(x+62,y+68,203*(P.level>=300?1:P.xp/limit()),4,sand);
  circle(x+34,y+39,40,'#111f27','#d4ab67',2);circle(x+34,y+39,35,'#273238','#8d6744',1);
  ctx.save();ctx.beginPath();ctx.arc(x+34,y+39,34,0,TAU);ctx.clip();ctx.drawImage(wornActor(),x+34-111,y-76,222,206);ctx.restore();
- diamond(x+34,y+75,18,'#152128',sand);center(P.level,x+34,y+76,16,cream,true,true);
- hot(x-4,y,290,95,()=>openTab('hero'),'Герой [U]   •   Опыт '+P.xp+' / '+limit());
+ diamond(x+34,y+75,18,'#152128',sand);center(P.level,x+34,y+76,P.level>=100?13:16,cream,true,true);
+ hot(x-4,y,290,95,()=>openTab('hero'),'Герой [U]   •   '+levelLabel());
  if(P.points>0){diamond(x+69,y+11,12,'#a52c24',sand);center('+',x+69,y+10,18,cream,false,true)}
  text(kit().name+'  ·  '+P.gold+' монет',x+80,y+91,15,cream,'left',false,true,true,196);
  let aim=P.arena?'Небесная цитадель':P.won?'Солнце вернулось':P.seals.length<3?'Осколки зари   '+P.seals.length+' / 3':'Врата грозы  ·  Ур. 80';
  let sub=P.arena?'Уклоняйтесь от огня  ·  Пробел':P.won?P.answer?'Исследуйте долину':'Колокол в Звонцах  ·  E':P.seals.length===3?'Войдите во врата на севере [E]':!P.talk&&dist(P,camp)<190?'Щёлкните по Нэрис у звонницы':'Стражи святилищ  ·  Ур. 20, 40, 60';
  if(P.duel){aim='Арена Торена';sub='Камень босса и '+P.duel.dust+' пыли'}
- if(!P.arena&&P.tracked&&!mark){
+ if(P.peaks){[aim,sub]=peakTask()}else if(!P.arena&&P.tracked&&!mark){
   const state=questState[P.tracked-1],next=state.current;
   aim=quests[P.tracked-1].name;
   sub=!next?'Заберите награду [F]':!questTarget?'Заберите награду за печать [F]':next.kind==='drills'&&P.drills.includes(P.job)?'Смените класс у костра [E]':next.label+'  '+next.count+'/'+next.need
@@ -167,10 +167,11 @@ function hud(){
  diamond(38,153,8,null,sand);diamond(38,153,4,sand);
  text(aim,57,154,21,sand,'left',true,true,true,270);text(sub,57,179,16,cream,'left',false,false,true,273);
  hot(17,132,283,64,()=>openTab('map'),P.arena?'Отступить [M]':'Карта мира [M]');
- if(!P.arena)miniMap();else button(W-222,23,193,43,'Отступить  [E]',()=>openTab('retreat'));
+ if(!P.arena){if(P.peaks)peakMini();else miniMap()}else button(W-222,23,193,43,'Отступить  [E]',()=>openTab('retreat'));
  let icons=[kit().basic,equipped(0)[0],equipped(1)[0],'dash','pot'],labels=['ЛКМ','ПКМ','R','Пробел','Q'],titles=[kit().weapon+'   •   '+kit().passive,...[0,1].map(i=>equipped(i)[1]+'   •   '+statNumber(equipped(i)[2])+' маны'),'Рывок  •  уход от удара',boss?'Зелье  •  +56% здоровья  •  Перезарядка 4 с':'Выпить зелье  •  +56% здоровья'];
- let effects=[P.barrier?'Барьер '+P.barrier:'',P.shield>0?'Щит  '+P.shield.toFixed(1)+' с':'',P.web>0?'Замедление':'',allies.length?'Скелеты  '+Math.ceil(allies[0].life)+' с':''].filter(Boolean);
- if(effects.length){plate(x,205,222,33,'#06161cd9');center(effects.join('  /  '),x+111,221,16,kit().color,false,true,211)}
+ let effects=[P.barrier?'Барьер '+P.barrier:'',P.shield>0?'Щит  '+P.shield.toFixed(1)+' с':'',P.web>0?'Замедление':''].filter(Boolean);
+ if(P.job===1)wolfHUD();
+ if(effects.length){plate(x,P.job===1?268:205,222,33,'#06161cd9');center(effects.join('  /  '),x+111,P.job===1?284:221,16,kit().color,false,true,211)}
  let y0=H-103,cx=W/2;
  plate(cx-202,y0-4,404,91,'#06121dec');
  for(let i=0;i<5;i++){
@@ -186,7 +187,7 @@ function hud(){
    let q=P.grades[gemIndex(i-1)];rect(x-27,y0+8,54,2,jewelColors[q]);
    for(let k=0;k<3&&P.level>=socketLevels[k];k++){
     let idx=P.links[socketIndex(P.job,i-1,k)];
-    diamond(x-22+(P.level>=30?22:44)*k,y0+50,4,idx<0?'#100c19':jewelColors[18+idx>=P.grades.length?0:P.grades[18+idx]],'#ae946a')
+    diamond(x-22+(P.level>=30?22:44)*k,y0+50,4,idx<0?'#100c19':jewelColors[supportStart+idx>=P.grades.length?0:P.grades[supportStart+idx]],'#ae946a')
    }
   }
   center(labels[i],x,y0+68,15,active?sand:cream,true,true,56);
@@ -195,9 +196,10 @@ function hud(){
  button(157,H-62,132,42,'Умения [B]',()=>beginPicking('play'));
  button(W-297,H-62,147,42,'Бестиарий [H]',()=>openTab('guide'));button(W-137,H-62,121,42,'Меню [Esc]',()=>openTab('pause'));
  button(18,H-113,126,39,'Камни [G]',gemOpen);
- button(157,H-113,132,39,'Таланты [T]',()=>openTab('talents'),unlockAvailable());
- if(!P.arena)button(W-297,H-113,281,39,readyCount?'Забрать награду [F]  ·  '+readyCount:'Задания [F]  ·  '+P.completed.length+' / '+quests.length,()=>openTab('journal'),readyCount>0);
- if(!P.arena&&!trial){
+ button(157,H-113,132,39,'Таланты [T]'+(freePoints()?' +':''),()=>openTab('talents'),unlockAvailable());
+ if(!P.arena)button(W-297,H-113,281,39,P.peaks?'Печати гор [F]   ·   '+P.frost.length+' / 3':readyCount?'Забрать награду [F]  ·  '+readyCount:'Задания [F]  ·  '+P.completed.length+' / '+quests.length,()=>openTab('journal'),readyCount>0);
+ if(P.peaks&&!P.arena){button(W-297,H-159,281,38,'К приюту   ·   Поставить метку',()=>{mark=peakArrival(P);notifyHero('Путь к приюту отмечен')})}
+ else if(!P.arena&&!trial){
   let unread=pages49().some(taleUnread);
   const bx=W-297,by=H-159;
   button(bx,by,281,38,unread?'Новая запись  ·  История [C]':'История  [C]',()=>readPage(),unread)
@@ -270,7 +272,7 @@ function heroPanel(){
  text('Атака  '+attackPreview()+'    •    Сила умений  '+skillPreview()+'    •    Крит  '+statNumber(critRate())+'%',x+216,y+150,17,cream,'left',false,false,true,480);
  text('Здоровье  '+hpMax()+'    •    Мана  '+mpMax()+'  (+'+statNumber(manaPerSec())+'/с)    •    Броня  '+armorPercent()+'%',x+216,y+175,17,cream,'left',false,false,true,480);
  text('Бег  '+statNumber(runSpeed()/10)+' м/с    •    Рывок  '+statNumber(dashDelay())+' с    •    Получаемый урон  '+statNumber(damageTaken()*100)+'%',x+216,y+203,16,faint,'left',false,false,true,480);
- text('Монеты  '+P.gold+'     •     Зелья  '+P.potions+'     •     Опыт  '+P.xp+' / '+limit(),x+216,y+231,16,faint,'left',false,false,true,480);
+ text('Монеты  '+P.gold+'     •     Зелья  '+P.potions+'     •     '+levelLabel(),x+216,y+231,16,faint,'left',false,false,true,480);
  const sig=sigils[P.aura];
  plate(x+31,y+261,662,67,'#0e2530',sig[2]+'9d');
  circle(x+68,y+294,25,'#071821',sig[2]+'66');
@@ -281,8 +283,8 @@ function heroPanel(){
  center('Свободные очки навыков   '+P.points,c,y+354,19,mint,true,true);
  for(let [i,[k,t,b]] of [['force','Сила','+5 к урону оружием'],['mind','Магия','+9 к силе умений, +14 маны'],['vital','Стойкость','+22 к базовому здоровью']].entries()){
  let j=y+394+i*51;
- text(t+'   '+P[k],x+44,j,20,sand,'left',true,true);text(b,x+207,j,16,cream);
- button(x+614,j-18,53,36,'+',()=>{if(P.points>0){const before=hpMax();P[k]++;P.points--;if(k==='vital')P.hp+=hpMax()-before;if(k==='mind')P.mp+=14;tone(360,650,.27);save()}},false,P.points<=0)
+ text(t+'   '+P[k],x+44,j,20,sand,'left',true,true);text(b,x+207,j,16,cream,'left',false,false,true,332);
+ for(let n of [1,10])button(x+(n===1?549:612),j-18,56,36,n===1?'+':'+10',()=>{if(P.points>=n){const before=hpMax();P[k]+=n;P.points-=n;if(k==='vital')P.hp+=hpMax()-before;if(k==='mind')P.mp+=14*n;tone(360,650,.27);save()}},false,P.points<n)
  }
  center('Сундуки  '+P.opened.length+' / '+chests.length+'     ◆     Побеждено врагов  '+(P.defeated+P.kills.length+P.hunts.length+P.seals.length+Number(P.won)),c,y+547,17,faint);
  center(P.rune===2?'Лунная руна даёт +20 маны':P.rune===1?'Лунная руна найдена. Вернитесь к Нэрис.':'Лунная руна ещё не найдена',c,y+580,17,P.rune===2?mint:sand,true);
@@ -293,8 +295,14 @@ function heroPanel(){
  center(jobs.join('   •   ')||'Заказы доступны у Торена и путевых огней',c,y+623,16,jobs.length?mint:faint,false,true,590)
 }
 function mapPanel(){
+ if(P.peaks&&!P.arena)return peakMap();
  if(P.arena)return retreatPanel();
  let [x,y]=panel(1046,658,'Земли зари'),u=x+42,j=y+119;
+ button(x+38,y+28,252,40,'Горы   ◆   Ур. 100–250',()=>{
+  const fires=points.filter(o=>o.k==='fire'||o.k==='altar'&&o.id!==3&&o.hunt==null&&P.seals.includes(o.id));
+  mark=fires.reduce((a,b)=>dist(P,b)<dist(P,a)?b:a);
+  closePanel();notifyHero('У огня нажмите E и выберите «Горы»')
+ },true);
  if(!mapImg)makeMap();
  plate(u-5,j-5,520,474,'#0d151d');ctx.drawImage(mapImg,u,j);
  let pin=activePin();
@@ -346,14 +354,14 @@ function mapPanel(){
  let tip=inside(u,j,510,464)&&abs(mx)<WX&&abs(my)<WY?'Уровень обычных врагов в этой точке  ·  '+wildLevel(mx,my):P.tracked&&!mark?'Задание  ·  '+quests[P.tracked-1].name+'     ◆     '+(pin?round(dist(P,pin)/10)+' м':'Откройте журнал [F]'):'Синие ромбы обозначают путевые огни. Наведите курсор на карту, чтобы узнать уровень врагов.';
  center(tip,W/2,y+620,17,faint)
 }
-function openTab(t){if(P?.arena&&t==='map')t='retreat';if(mode===t)return closePanel();if(!P||mode==='dead')return;if(t==='journal'){if(P.arena)return;selectQuest()}if(t==='talents')showNextTalents();transition(t);save()}
-function closePanel(){if(mode==='inlays')return transition('gear');if(mode==='story')return finishPage49();if(mode==='gear'&&armConfirm){armConfirm=false;return}if(mode==='shop'&&shopConfirm){shopConfirm='';return}if(mode==='duelWin')return leaveDuel();if(P?.arena&&mode==='win')return leaveCitadel();if(mode==='sound')return soundMenu();if(mode==='classes'||mode==='skills')return leavePicker();if(mode==='dead')return revive();if(mode==='help')return transition(prevMode);if(P)transition('play');else transition('title')}
+function openTab(t){if(P?.peaks&&t==='journal')t='map';if(P?.arena&&t==='map')t='retreat';if(mode===t)return closePanel();if(!P||mode==='dead')return;if(t==='journal'){if(P.arena)return;selectQuest()}if(t==='talents')showNextTalents();transition(t);save()}
+function closePanel(){if(P?.peaks&&mode==='summit')return exitWyrm();if(mode==='inlays')return transition('gear');if(mode==='story')return finishPage49();if(mode==='gear'&&armConfirm){armConfirm=false;return}if(mode==='shop'&&shopConfirm){shopConfirm='';return}if(mode==='duelWin')return leaveDuel();if(P?.arena&&mode==='win')return leaveCitadel();if(mode==='sound')return soundMenu();if(mode==='classes'||mode==='skills')return leavePicker();if(mode==='dead')return revive();if(mode==='help')return transition(prevMode);if(P)transition('play');else transition('title')}
 function help(){prevMode=mode;transition('help')}
 function controls(){
  let [x,y]=panel(710,614,'Управление');
  let rows=[['WASD  /  Стрелки','Движение'],['ЛКМ','Идти, атаковать цель или подойти к предмету'],['Shift + ЛКМ  /  J','Удар в сторону курсора без перемещения'],['ПКМ  /  K','Первое выбранное умение'],['R  /  Пробел','Второе умение  /  Рывок или пропуск диалога'],['Q  /  E','Выпить зелье  /  Взаимодействовать'],['M / I / B / U','Карта  /  Экипировка  /  Умения  /  Герой'],['Колесо мыши','Приблизить или отдалить камеру'],['H / L / V / Esc','Бестиарий / Музыка / Звук / Меню']];
  rows.forEach(([k,s],i)=>{let j=y+118+i*43;if(!(i%2))rect(x+31,j-19,648,40,'#e5ceae09');text(k,x+46,j,17,sand,'left',false,true);text(s,x+229,j,17,cream,'left',false,false,true,436)});
- center('C  ·  История      F / Tab  ·  Задания      G  ·  Камни      T  ·  Таланты',W/2,y+507,18,mint,true,true);
+ center('C · История    F · Задания    G · Камни    T · Таланты    P · Волк стрелка',W/2,y+507,16,mint,true,true);
  button(W/2-127,y+544,254,44,'Вернуться',closePanel,true)
 }
 const dialoguePref='embers.dawn.dialogue.actions';
@@ -392,6 +400,7 @@ function message(heading,lines,action,label,extra=null,label2=''){
  else if(!extra)rule(c,y+h-54,280)
 }
 function dialogue(){
+ if(peakDialogue())return;
  if(mode==='story')return storyPanel();
  if(mode==='rope'||mode==='answer')return callPanel();
  if(mode==='baker'||mode==='mail')return people49();
@@ -412,13 +421,13 @@ function pause(){
 }
 
 function exportSave(){
- let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([snapshot()],{type:'application/json'}));a.download='Zarya-4.11-level-'+P.level+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+ let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([snapshot()],{type:'application/json'}));a.download='Zarya-4.13-level-'+P.level+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
 }
 function importSave(){let el=document.getElementById('load');el.value='';el.click()}
 document.getElementById('load').addEventListener('change',async e=>{
  let f=e.target.files[0];if(!f)return;
- try{if(f.size>200000)throw Error();let o=recover(JSON.parse(await f.text()));start(o);notifyHero('Сохранение загружено')}
- catch(err){importErr=err.message==='oldVersion'?'Нужен файл сохранения из версий 4.9–4.11.':'Не удалось прочитать файл сохранения'}
+ try{if(f.size>200000)throw Error();let o=recover(JSON.parse(await f.text()));start(o);if(mode==='play')notifyHero('Сохранение загружено')}
+ catch(err){importErr=err.message==='oldVersion'?'Нужен файл сохранения версии 4.13.':'Не удалось прочитать файл сохранения'}
 });
 function draw(){
  buttons=[];tooltip='';ctx.setTransform(S,0,0,S,0,0);ctx.imageSmoothingEnabled=false;
@@ -437,7 +446,7 @@ function draw(){
 }
 // Warm up the next terrain tiles while the player is still approaching them.
 function warmTiles(deadline){
- if(mode==='play'&&scW&&scH&&deadline.timeRemaining()>7){
+ if(mode==='play'&&!P.peaks&&scW&&scH&&deadline.timeRemaining()>7){
  let edge=130;
  for(let j=floor((oy-edge)/TS);j<=floor((oy+VH+edge)/TS);j++)for(let i=floor((ox-edge)/TS);i<=floor((ox+VW+edge)/TS);i++){
  if(!tileCache.has(j*500+i)){terrain(i,j);requestIdleCallback(warmTiles);return}
@@ -475,6 +484,7 @@ window.addEventListener('keydown',e=>{
  if(k==='KeyV')return toggleMusic();
  if(k==='KeyL'&&['title','pause','play','sound'].includes(mode))return soundMenu();
  if(k==='Escape'){if(mode==='title'){askNew=false;return}if(mode==='play')openTab('pause');else closePanel();return}
+ if(k==='Space'&&mode==='ascent')return peakTravel(peakArrival(P));
  if(k==='Space'&&(isVillager()||mode==='story'))return skipTalk();
  if(['story','rope','answer'].includes(mode))return storyKeys(k);
  if(k==='KeyC'&&mode==='gate'&&P.seals.length===3)return readPage('truth');
@@ -486,7 +496,7 @@ window.addEventListener('keydown',e=>{
  if(mode==='shop'){marketKey(k);return}
  if(mode==='puzzle'){puzzleKey(k);return}
  if(mode==='title'){if(k==='Enter'&&!askNew)newOrResume();return}
- if(mode==='classes'){if(/^Digit[123]$/.test(k))chooseJob(+k[5]-1);if(k==='Enter')chooseJob(pickJob);return}
+ if(mode==='classes'){if(/^Digit[12]$/.test(k))chooseJob(+k[5]-1);if(k==='Enter')chooseJob(pickJob);return}
  if(mode==='skills'){if(k==='Enter'||k==='KeyB'&&pickFrom==='play')acceptSkills();return}
  if(['KeyF','Tab'].includes(k)&&['map','play','journal'].includes(mode))return openTab('journal');
  if(mode==='journal'&&k.startsWith('Arrow')){
@@ -499,12 +509,15 @@ window.addEventListener('keydown',e=>{
   return openTab('map')
  }
  if(k==='KeyG'&&(mode==='play'||mode==='gems'))return gemOpen();
+ if(mode==='guide'&&P.peaks&&k!=='KeyH')return;
  if(mode==='guide'&&['ArrowLeft','ArrowRight'].includes(k)){guidePage=(guidePage+(k==='ArrowRight'?1:2))%3;return}
- if(mode==='talents'&&['ArrowRight','ArrowLeft'].includes(k)){masteryPage=(masteryPage+(k==='ArrowRight'?1:2))%3;return}
+ if(k==='KeyP'&&P?.job===1&&(mode==='play'||mode==='talents'))return openCompanion();
+ if(mode==='talents'&&k!=='KeyT')return talentKey(k);
  if(mode==='gems'&&['ArrowRight','ArrowLeft'].includes(k)){stonePage=1-stonePage;return}
  if(k==='KeyT'&&(mode==='play'||mode==='talents'))return openTab('talents');
  if((mode==='play'||mode==='gems')&&k==='KeyB'){beginPicking('play');return}
  if(k==='Enter'&&mode==='dead'){revive();return}
+ if(k==='KeyM'&&mode==='refuge')return openTab('map');
  if(k==='KeyM'&&(mode==='play'||mode==='map'||mode==='retreat'))return openTab('map');
  if(k==='KeyH'&&(mode==='play'||mode==='guide'))return openTab('guide');
  if(k==='KeyU'&&(mode==='play'||mode==='hero'))return openTab('hero');

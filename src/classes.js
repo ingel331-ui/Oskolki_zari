@@ -7,6 +7,7 @@ function beginPicking(from='title'){
 }
 function newOrResume(){if(saved)start(saved);else beginPicking()}
 function chooseJob(id){
+ if(!Number.isInteger(id)||!professions[id])return;
  pickJob=id;transition('skills');tone(390+id*50,550,.25)
 }
 function assignAbility(id,slot){
@@ -20,33 +21,37 @@ function acceptSkills(){
  tone(385,686,.34);if(pickFrom!=='title')notifyHero(kit().name+'    •    '+equipped(0)[1]+'   /   '+equipped(1)[1])
 }
 function leavePicker(){
- if(mode==='skills'&&pickFrom!=='play')transition('classes');else transition(pickFrom)
+ if(mode==='skills'&&pickFrom!=='play')return transition('classes');
+ transition(pickFrom)
 }
 function classCards(){
- let [x,y]=panel(1136,650,pickFrom==='title'?'Выберите класс':'Смена класса');
+ let [x,y]=panel(940,650,pickFrom==='title'?'Выберите класс':'Смена класса');
  center(pickFrom==='title'?'Выберите героя, затем назначьте два умения.':'Уровень, снаряжение и задания сохранятся.',W/2,y+105,18,faint);
  for(let [j,p] of professions.entries()){
-  let l=x+39+j*359,t=y+136,w=340,h=453,u=l+w/2;
+  let l=x+39+j*443,t=y+136,w=419,h=453,u=l+w/2;
   let over=hot(l,t,w,h,()=>chooseJob(j)),c=p.color;
   plate(l,t,w,h,grad(0,t,0,t+h,p.theme+'ab','#10212c','#0b1921'),over?cream:c,12);
   plate(l+5,t+5,w-10,h-10,null,over?c:c+'49',9);
   for(let d of [-1,1]){
-   diamond(u+147*d,t+23,3,c);line(u+147*d,t+33,u+147*d,t+129,grad(0,t+35,0,t+129,c+'94',c+'00'));
+   diamond(u+182*d,t+23,3,c);line(u+182*d,t+33,u+182*d,t+129,grad(0,t+35,0,t+129,c+'94',c+'00'));
   }
+  diamond(l+37,t+40,19,'#08151ee6',c);
+  center(String(j+1),l+37,t+40,17,c,true,true);
   center(p.name,u,t+37,29,c,true,true);center(p.motto,u,t+64,17,cream,true,false,300);
-  let a=t+183;
+  let a=t+181;
   glow(u,a,105,p.theme+'aa');circle(u,a,87,'#0716217a',c+'55',1);circle(u,a,79,null,c+'48');
   for(let i=0;i<20;i++){
    let z=TAU*i/20;diamond(u+86*cos(z),a+86*sin(z),i%5?2:5,i%5?c+'ad':c)
   }
   glow(u,a+8,94,c+'43');
-  ctx.drawImage(actor(p.art),u-133,a-147,266,246);
+  ctx.drawImage(actor(p.art),u-145,a-160,290,268);
   center('Здоровье  '+p.hp+'      ◆      Мана  '+p.mp,u,t+294,16,c,false,true);
-  center(p.passive,u,t+325,16,cream,false,false,302);
-  for(let i=0;i<6;i++){let xx=u+(i-2.5)*47;plate(xx-20,t+345,40,38,'#0a171d',c+'79',4);drawIcon(p.skills[i][0],xx,t+364,37)}
+  center(j===1?'Спутник — волк Рун   ·   развитие [P]':p.passive,u,t+325,16,cream,false,false,360);
+  if(j===1)drawWolfPortrait(u+86,a+69,1.08);
+  for(let i=0;i<6;i++){let xx=u+(i-2.5)*53;plate(xx-20,t+345,40,38,'#0a171d',c+'79',4);drawIcon(p.skills[i][0],xx,t+364,37)}
   button(l+37,t+393,w-74,43,P&&P.job===j?'Текущий класс':'Выбрать',()=>chooseJob(j),over)
  }
- center('1  /  2  /  3    Выбрать класс             Esc    Назад',W/2,y+619,16,sand);
+ center('1    Воин            2    Стрелок              Esc    Назад',W/2,y+619,16,sand);
 }
 function skillCards(){
  let p=professions[pickJob],b=pickJob*2;
@@ -86,6 +91,7 @@ const almanac=[
 
 let guidePage=0;
 function fieldGuide(){
+ if(P.peaks)return peakGuide();
  const [x,y]=panel(1090,660,'Бестиарий');
  const all=[...almanac,...extraGuide],wolves=[...all.filter(([t])=>isWolf(t)),...Object.entries(packTypes).map(([id,f])=>[id,f[6]])];
  button(x+45,y+26,202,37,'Противники',()=>guidePage=0,guidePage===0);

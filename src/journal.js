@@ -98,7 +98,7 @@ function refreshQuests(){
     const count=min(g.need,species.size);
     return {...g,count,met:count===g.need,left:g.objects.filter(o=>!species.has(o.t))}
    }
-   if(g.kind==='drills')return {...g,left:g.objects,count:P.drills.length,met:P.drills.length===3};
+   if(g.kind==='drills')return {...g,left:g.objects,count:P.drills.length,met:P.drills.length>=g.need};
    const left=g.objects.filter(o=>g.kind==='talk'?!P.talk:!sets[g.kind].has(g.kind==='posts'?o.post:o.id));
    const count=min(g.need,g.objects.length-left.length);
    return {...g,left,count,met:count===g.need}
@@ -119,7 +119,7 @@ function nextObjective(i){
  for(let p of current.left)if(!nearest||dist(P,p)<dist(P,nearest))nearest=p;
  return (current.kind==='kills'||current.kind==='species')&&nearest?mobs.find(e=>e.id===nearest.id&&e.health>0)||nearest:nearest
 }
-function activePin(){return !P||P.arena?null:mark||questTarget}
+function activePin(){return !P||P.arena?null:P.peaks?mark||nextPeak():mark||questTarget}
 function watchQuest(i,map=false){
  if(P.arena||questState[i].done)return;
  const stop=!map&&!mark&&P.tracked===i+1;

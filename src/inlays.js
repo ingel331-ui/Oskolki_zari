@@ -17,7 +17,10 @@ function stonePercent(kind,n){
  return (n?(def.minus?'−':'+'):'')+statNumber(n)+(def.unit||'%')
 }
 function stoneSummary(id){return bossStones[stoneKind(id)].short+'  '+stonePercent(stoneKind(id),stonePower(id))}
-function stoneSource(id){return foes[bossStones[stoneKind(id)].type][0]}
+function stoneSource(id){
+ const i=stoneKind(id),extra=({1:'Севран',5:'Ротгар',6:'Иллира',7:'Морвейн'})[i];
+ return foes[bossStones[i].type][0]+(extra?' / '+extra:'')
+}
 function stoneLabel(id){
  if(!Number.isInteger(id)||id<0||id>=40)return 'Камни боссов   ·   Экипировка [I]';
  return bossStones[stoneKind(id)].name+'  ·  '+rarity[id%5].toLowerCase()}
@@ -59,7 +62,7 @@ function rollBossGrade(lv,r){
 }
 function bossStoneDrop(e){
  if(!e.boss||e.health>0||e.trialUnit||e.gaveStone)return;
- const kind=bossStones.findIndex(b=>b.type===e.t);
+ const kind=e.peak?[5,6,1,7][e.id]:bossStones.findIndex(b=>b.type===e.t);
  if(kind<0)return;
  e.gaveStone=true;
  const id=kind*5+rollBossGrade(e.lv,Math.random());

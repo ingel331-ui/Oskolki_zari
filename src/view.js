@@ -74,30 +74,32 @@ function drawMissile(b){
  if(b.kind==='bolt'){
   ln('#ff773b',x,y,x-10*cos(b.a),y-10*YS*sin(b.a),2);spot(x,y,12,b.c,.69);ellipse(x,y,5,5,'#ef392b','#ffb653',1.4);ellipse(x,y,2.9,2.9,'#fff7aa');return
  }
- if(['arrow','lance','snipe'].includes(b.kind)){
+ if(['arrow','snipe'].includes(b.kind)){
  let u=cos(b.a),w=sin(b.a)*YS,h=b.kind==='arrow'?18:29;
  ln(b.c,x-u*h,y-w*h,x,y,b.kind==='arrow'?2:3);
  for(let d of [-1,1])ln('#fff4c3',x,y,x-u*6+d*w*4,y-w*6-d*u*4,2);
  spot(x,y,13,b.c,.54);return
  }
- spot(x,y,b.kind==='soul'?16:26,b.c,.58);
+ spot(x,y,26,b.c,.58);
  for(let j=0;j<7;j++)oval(j===0?'#fffbd8':b.c,x-cos(b.a)*j*3,y-sin(b.a)*j*3*YS,6-j,6-j)
  }
 function renderWorld(menu){
  const arena=!!P?.arena;
- unit=arena?min(W/946,H/643)*clamp(zoom,.88,1.09):menu?2.21:2.12*zoom*(.592+.408*clamp((dist(camera,camp)-108)/288,0,1));VW=Math.ceil(W/unit);VH=Math.ceil(H/unit);
+ unit=arena?min(W/946,H/643)*clamp(zoom,.88,1.09):P?.peaks?1.66*zoom:menu?2.21:2.12*zoom*(.592+.408*clamp((dist(camera,camp)-108)/288,0,1));VW=Math.ceil(W/unit);VH=Math.ceil(H/unit);
  let scale=1;
  if(VW!==scW||VH!==scH||scene.width!==VW*scale){scW=VW;scH=VH;scene.width=VW*scale;scene.height=VH*scale;v=scene.getContext('2d');v.scale(scale,scale);v.imageSmoothingEnabled=false}
- ox=round(camera.x-VW/2+shake*(Math.random()-.5));oy=round(camera.y*YS-VH*(menu?.51:.514)+(menu?0:-29*clamp((180-dist(camera,camp))/104,0,1))+shake*(Math.random()-.5));g=v;
- if(arena){ox=round(throne.x-VW/2+shake*(Math.random()-.5));oy=round(throne.y*YS-VH*.5+shake*(Math.random()-.5));drawCitadel()}
+ ox=round(camera.x-VW/2+shake*(Math.random()-.5));oy=round(camera.y*YS-VH*(P?.peaks?.579:menu?.51:.514)+(menu?0:-29*clamp((180-dist(camera,camp))/104,0,1))+shake*(Math.random()-.5));g=v;
+ if(arena){ox=round(throne.x-VW/2+shake*(Math.random()-.5));oy=round(throne.y*YS-VH*(P.peaks?.545:.5)+shake*(Math.random()-.5));if(P.peaks)drawFrostArena();else drawCitadel()}
+ else if(P?.peaks)drawMountains();
  else for(let j=floor(oy/TS);j<=floor((oy+VH)/TS);j++)for(let i=floor(ox/TS);i<=floor((ox+VW)/TS);i++)v.drawImage(terrain(i,j),i*TS-ox,j*TS-oy);
  if(!arena&&dist(camera,camp)<max(VW,VH/YS)+220)drawSquare();
  const visible=(o,m=75)=>sx(o.x)>-m&&sx(o.x)<VW+m&&sy(o.y)>-m&&sy(o.y)<VH+m+100;
  let list=[],lights=[],player=!menu&&P?playerPose():null;
- if(!arena)around(camera.x,camera.y,max(VW,VH/YS)*.57+260,o=>{if(o.k!=='wall'&&visible(o)&&!(o.k==='trial'&&(menu||!showStation(o)))&&!(menu&&['smith','sage','sign','chest'].includes(o.k))&&!(P&&(o.k==='flower'&&P.plants.includes(o.id)||o.k==='relic'&&P.rune)))list.push(o)});
- if(!menu){for(let e of mobs)if(visible(e)&&e.health>0)list.push(e);if(trial?.cub)list.push(trial.cub);list.push(...allies,P)}
+ if(P?.peaks&&!arena){for(const o of peakProps)if(visible(o,122))list.push(o);for(const a of peakNodes)if(visible(a,125))list.push(a)}
+ else if(!arena)around(camera.x,camera.y,max(VW,VH/YS)*.57+260,o=>{if(o.k!=='wall'&&visible(o)&&!(o.k==='trial'&&(menu||!showStation(o)))&&!(menu&&['smith','sage','sign','chest'].includes(o.k))&&!(P&&(o.k==='flower'&&P.plants.includes(o.id)||o.k==='relic'&&P.rune)))list.push(o)});
+ if(!menu){for(let e of mobs)if(visible(e)&&e.health>0)list.push(e);if(trial?.cub)list.push(trial.cub);if(wolfAlive())list.push(wolf);list.push(P)}
  else{
- list.push({x:67,y:4,face:1,title:true,t:'hero'},{x:3,y:-25,face:1,title:true,t:'necro'},{x:133,y:-26,face:-1,title:true,t:'ranger'})
+ list.push({x:29,y:0,face:1,title:true,t:'hero'},{x:105,y:-12,face:-1,title:true,t:'ranger'})
  }
  if(!arena)list.sort((a,b)=>a.y-b.y); // On the platform the wings must never hide the player.
  let now=P?P.elapsed:0;
@@ -151,6 +153,9 @@ function renderWorld(menu){
  const pin=activePin();if(pin&&visible(pin)&&!(trial&&pin===trial.origin)){let x=sx(pin.x),y=sy(pin.y);ellipse(x,y,10,5,null,'#ffcc65');ln('#ffa744',x,y,x,y-36);poly('#ffca64',x,y-36,x+16,y-30,x,y-24)}
  for(let o of list){
  let x=sx(o.x),y=sy(o.y),k=o.k;
+ if(o===wolf){renderWolf(x,y);continue}
+ if(o.peak){paintDead(o,x,y,lights);continue}
+ if(k==='peak'||k==='iceprop'){peakObject(o,x,y,lights);continue}
  if(trial?.cub===o){drawSprite(actor('fang',o.walk?floor(o.walk)%4:0),x,y,o.face,1,.57);ellipse(x,y,17,8,null,'#afffe7',1.5);continue}
  if(!k){
  if(o.t==='lord'){drawRoc(o,x,y);continue}
@@ -162,21 +167,18 @@ function renderWorld(menu){
  lights.push([x,y-18,45,'#ffd285',.125])
  }
  if(!hero&&(o===hover||o===target))ellipse(x,y,19,8,'#ff42232e','#ef9267');
- if(o.ally){ellipse(x,y,15,7,'#32efbc47','#86ffdc');box('#0e212a',x-12,y+5,25,3);box('#86ffdc',x-11,y+6,23*o.life/o.duration,1)}
  if(o.elite){ellipse(x,y,21,10,null,'#ffbd53');lights.push([x,y-16,38,'#ffb32b',.31])}
  if(o.trialUnit){ellipse(x,y,22,10,null,'#a8edff',2);lights.push([x,y-20,45,'#8ed9ff',.42])}
  if(o.t==='stonewolf'&&guarding(o))ellipse(x,y-20,31,25,null,'#c3dfec95',2);
  if(o.shout>0)ellipse(x,y,22,11,null,'#ff7427',2);
- if(o.hex>0)ellipse(x,y,15,8,'#b176f896','#dda9ff');
  if(o.web>0)for(let j=0;j<6;j++)ln('#ffccfe',x,y,x+17*cos(j*PI/3),y+11*sin(j*PI/3));
  let pose=o===P?kit().art:o.t;
- if(!act&&!o.walk&&['hero','necro','ranger','archer','knight','mage','guard','shaman','ram','bomber'].includes(pose)&&sin(tick*3.3+o.x*.08)>.3)f=4;
+ if(!act&&!o.walk&&['hero','ranger','archer','knight','mage','guard','shaman','ram','bomber'].includes(pose)&&sin(tick*3.3+o.x*.08)>.3)f=4;
  let img=o===P?player.image:actor(pose,f,act),facing=o===P?player.flip:(o.face||1);
  let bob=o.t==='wisp'?sin(tick*3+o.x)*4:0;
  if(hero&&!act&&(o!==P||player.view===4)){
   let a=(tick*.49+o.x*.019)%1,type=P===o?kit().art:o.t,d=facing;
-  if(type==='necro')lights.push([x+d*19,y-53,19,'#4cffb6',.32+.15*sin(tick*5)]);
-  else if(type==='hero'&&abs(a)>.88){
+  if(type==='hero'&&abs(a)>.88){
    let z=(abs(a)-.88)*8,q=round(4*sin(z*PI));
    let u=x+d*(21+12*z),h=y-22-21*z;
    box('#fffbe4',u-q,h,2*q+1);box('#fffbe4',u,h-q,1,2*q+1)
@@ -187,7 +189,7 @@ function renderWorld(menu){
   for(let b of bullets)if(behindPlayer(b))drawMissile(b);
   v.restore()
  }
- drawSprite(img,x,y+bob,facing,o.inv>0&&sin(tick*42)>.35?.62:1,o.boss?1.06:o.ally?.78:o.elite?1.16:1,o.hurt>.075);
+ drawSprite(img,x,y+bob,facing,o.inv>0&&sin(tick*42)>.35?.62:1,o.boss?1.06:o.elite?1.16:1,o.hurt>.075);
  if(o.shield>0){
   ellipse(x,y-23,30,35,'#ffb63933','#ffdc7d',2);
   for(let i=0;i<3;i++){let a=tick*3+i*TAU/3;
@@ -207,7 +209,7 @@ function renderWorld(menu){
  }else{
  let active=k==='altar'&&P&&(o.hunt!=null?P.hunts.includes(o.hunt):P.seals.includes(o.id)||o.id===3&&P.won);
  let im=prop(k==='chest'&&P&&P.opened.includes(o.id)?'open':k,o.b,active?1:o.i);
- let fade=!menu&&['tree','pillar','tent','arch'].includes(k)&&list.some(z=>(z===P||z.k==='trial'||z.k==='quest'&&!P.visited.includes(z.id)||!z.k&&(z.locked||z.ally||z===hover||z===target))&&abs(o.x-z.x)<(k==='pillar'?28:69)&&o.y>z.y&&o.y-z.y<(im.height/(im.factor||1)+18)/YS);
+ let fade=!menu&&['tree','pillar','tent','arch'].includes(k)&&list.some(z=>(z===P||z===wolf||z.k==='trial'||z.k==='quest'&&!P.visited.includes(z.id)||!z.k&&(z.locked||z===hover||z===target))&&abs(o.x-z.x)<(k==='pillar'?28:69)&&o.y>z.y&&o.y-z.y<(im.height/(im.factor||1)+18)/YS);
  drawSprite(im,x,y,1,fade?.23:1);
  if(k==='torch'||k==='fire')flame(x,y-(k==='fire'?6:39),x);
  if(k==='tent'){
@@ -266,7 +268,7 @@ function renderWorld(menu){
  v.globalAlpha=1
  }
  // Petals, snow, cinders and motes move at two depths over the terrain.
- let region=arena?2:[0,1,2,3,4,3,2,0,4,0,1,3,2][biome(camera.x,camera.y)],rate=[7,31,52,-11,-39][region];
+ let region=arena||P?.peaks?2:[0,1,2,3,4,3,2,0,4,0,1,3,2][biome(camera.x,camera.y)],rate=[7,31,52,-11,-39][region];
  let W0=VW+30,H0=VH+30;
  for(let i=0;i<(region===2?120:54);i++){
   let depth=i%2?.71:1.09,t=tick*depth;

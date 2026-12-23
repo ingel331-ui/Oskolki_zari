@@ -128,6 +128,7 @@ function buildExpedition(){
 }
 buildExpedition();
 function atShelter(radius){
+ if(P?.peaks)return peakSafe();
  return (radius===174?insideTown(P):dist(P,camp)<radius)||posts.some(p=>abs(P.x-p.x)<radius&&dist(P,p)<radius)
 }
 // Distinct silhouettes for messages, bells, beacons and shrines.
